@@ -49,7 +49,7 @@
                         NGỌC HẠP THÔNG THƯ
                     </h1>
                     <p class="text-xs md:text-sm text-paper-200 mt-0.5">
-                        Hệ thống dữ liệu Trạch Cát, Lịch Vạn Niên &amp; Thọ Mai Gia Lễ
+                        Hệ thống dữ liệu Trạch Cát (115 Thần Sát), Lịch Vạn Niên &amp; Thọ Mai Gia Lễ
                     </p>
                 </div>
             </div>
@@ -76,7 +76,7 @@
                     <span class="w-2.5 h-2.5 rounded-full bg-cinnabar-600"></span>
                     <h2 class="font-serif font-bold text-lg text-ink-900">Thông Tin Gia Chủ / Người Quá Cố &amp; Đại Sự</h2>
                 </div>
-                <span class="text-xs font-medium text-ink-500 hidden sm:inline">Chuẩn thuật toán Lịch Âm Việt Nam</span>
+                <span class="text-xs font-medium text-ink-500 hidden sm:inline">Đầy đủ 115 Thần Sát Ngọc Hạp Thông Thư</span>
             </div>
 
             <form id="trachCatForm" class="p-6 space-y-6" onsubmit="handleLookup(event)">
@@ -124,11 +124,11 @@
                         </div>
                         <div>
                             <label for="birthMonth" class="block text-xs text-ink-500 mb-1">Tháng sinh</label>
-                            <select id="birthMonth" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
+                            <select id="birthMonth" onchange="updateDayOptions('birth')" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
                         </div>
                         <div>
                             <label for="birthYear" class="block text-xs text-ink-500 mb-1">Năm sinh</label>
-                            <select id="birthYear" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
+                            <select id="birthYear" onchange="refreshCalendarInputs('birth')" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
                         </div>
                     </div>
                 </div>
@@ -154,25 +154,11 @@
                     <div id="standardTargetBox" class="grid grid-cols-2 gap-3">
                         <div>
                             <label for="targetYear" class="block text-sm font-semibold text-ink-900 mb-1.5">Năm dự kiến</label>
-                            <select id="targetYear" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
+                            <select id="targetYear" onchange="updateTargetLunarMonths()" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
                         </div>
                         <div>
                             <label for="targetLunarMonth" class="block text-sm font-semibold text-ink-900 mb-1.5">Tháng Âm lịch</label>
-                            <select id="targetLunarMonth" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600">
-                                <option value="0">Tất cả 12 tháng (Gợi ý tốt nhất)</option>
-                                <option value="1">Tháng Giêng (Tháng 1 ÂL)</option>
-                                <option value="2">Tháng Hai (Tháng 2 ÂL)</option>
-                                <option value="3">Tháng Ba (Tháng 3 ÂL)</option>
-                                <option value="4">Tháng Tư (Tháng 4 ÂL)</option>
-                                <option value="5">Tháng Năm (Tháng 5 ÂL)</option>
-                                <option value="6">Tháng Sáu (Tháng 6 ÂL)</option>
-                                <option value="7">Tháng Bảy (Tháng 7 ÂL)</option>
-                                <option value="8">Tháng Tám (Tháng 8 ÂL)</option>
-                                <option value="9">Tháng Chín (Tháng 9 ÂL)</option>
-                                <option value="10">Tháng Mười (Tháng 10 ÂL)</option>
-                                <option value="11" selected>Tháng Một (Tháng 11 ÂL)</option>
-                                <option value="12">Tháng Chạp (Tháng 12 ÂL)</option>
-                            </select>
+                            <select id="targetLunarMonth" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
                         </div>
                     </div>
                 </div>
@@ -206,11 +192,11 @@
                         </div>
                         <div>
                             <label for="deathMonth" class="block text-xs text-ink-700 font-medium mb-1">Tháng mất / lễ</label>
-                            <select id="deathMonth" class="w-full px-3 py-2 rounded-xl bg-white border border-paper-300 text-ink-900"></select>
+                            <select id="deathMonth" onchange="updateDayOptions('death')" class="w-full px-3 py-2 rounded-xl bg-white border border-paper-300 text-ink-900"></select>
                         </div>
                         <div>
                             <label for="deathYear" class="block text-xs text-ink-700 font-medium mb-1">Năm mất / lễ</label>
-                            <select id="deathYear" class="w-full px-3 py-2 rounded-xl bg-white border border-paper-300 text-ink-900"></select>
+                            <select id="deathYear" onchange="refreshCalendarInputs('death')" class="w-full px-3 py-2 rounded-xl bg-white border border-paper-300 text-ink-900"></select>
                         </div>
                         <div>
                             <label for="deathHourChi" class="block text-xs text-ink-700 font-medium mb-1">Giờ mất (Nếu có)</label>
@@ -268,13 +254,8 @@
     <!-- Footer -->
     <footer class="mt-auto py-6 px-4 border-t border-paper-300 bg-paper-100/80 text-center text-xs text-ink-500 no-print">
         <div class="max-w-5xl mx-auto space-y-1">
-            <p class="font-semibold text-ink-700">Hệ Thống Tra Cứu Trạch Cát Cổ Truyền — Ngọc Hạp Thông Thư (Triều Nguyễn) &amp; Thọ Mai Gia Lễ</p>
+            <p class="font-semibold text-ink-700">Hệ Thống Tra Cứu Trạch Cát Cổ Truyền — Ngọc Hạp Thông Thư (115 Thần Sát) &amp; Thọ Mai Gia Lễ</p>
             <p>Dữ liệu tính toán dựa trên thuật toán Lịch Âm Dương Việt Nam (Hồ Ngọc Đức) và quy tắc Bát Tự, 12 Trực, Hoàng Đạo, Cát/Hung Tinh chuẩn hóa.</p>
-            <p id="appVersionLine" class="upd-versionline">
-                <span id="appVersionText"></span>
-                <span id="appUpdateStatus" aria-live="polite"></span>
-                <button type="button" id="appCheckUpdateBtn" class="upd-link" data-action="check">Kiểm tra cập nhật</button>
-            </p>
         </div>
     </footer>
 
