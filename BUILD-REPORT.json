@@ -1,0 +1,26 @@
+{
+  "version": "PWA V1.2 - cập nhật tự động có thông báo",
+  "app_version": "1.2.0",
+  "build": "2f9d7f48",
+  "source": "PWA V1.1 - split assets",
+  "algorithm": "app.js: giữ nguyên thuật toán V1.1; chỉ gỡ khối đăng ký service worker (chuyển sang pwa-update.js)",
+  "update_flow": [
+    "Tự kiểm tra khi mở có Internet, khi quay lại ứng dụng, khi có mạng trở lại, mỗi 60 phút",
+    "Tải nền toàn bộ tệp vào cache theo phiên bản; thiếu tệp thì hủy cả bộ",
+    "Thông báo 'Đã có bản cập nhật mới' kèm số phiên bản",
+    "Cập nhật ngay -> SKIP_WAITING -> controllerchange -> tải lại",
+    "Để sau -> ẩn, nhắc lại ở lần mở sau",
+    "Offline -> dùng bản đã cài gần nhất"
+  ],
+  "migration": "Thiết bị V1.1 tự chuyển lên V1.2 một lần (phát hiện cache v2-split)",
+  "tests": "32 kiểm thử E2E trên Chromium đạt (cài đặt, offline, phát hiện bản mới, Để sau, Cập nhật ngay, bản lỗi thiếu tệp, nâng cấp từ V1.1)",
+  "javascript_syntax": "passed (node --check): app.js, pwa-update.js, service-worker.js, version.js",
+  "files": {
+    "index.html": 20622,
+    "styles.min.css": 28214,
+    "app.js": 94815,
+    "pwa-update.js": 10066,
+    "version.js": 416,
+    "service-worker.js": 3797
+  }
+}

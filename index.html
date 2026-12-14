@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ngọc Hạp Thông Thư - Hệ Thống Tra Cứu Ngày Giờ Tốt Xấu & Trạch Cát</title><link rel="stylesheet" href="styles.min.css">
+
+    <meta name="theme-color" content="#731D16">
+    <meta name="description" content="Ứng dụng tra cứu lịch vạn niên, ngày giờ tốt xấu và Trạch Cát Ngọc Hạp Thông Thư. Hỗ trợ sử dụng ngoại tuyến sau lần tải đầu tiên.">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-cinnabar-600 selection:text-white">
+
+    <!-- Thông báo cập nhật PWA (V1.2) -->
+    <div id="updateBanner" class="upd-banner no-print" role="region" aria-label="Cập nhật ứng dụng" aria-live="polite" hidden>
+        <div class="upd-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+        </div>
+        <div class="upd-text">
+            <strong>Đã có bản cập nhật mới</strong>
+            <span id="updateBannerMessage">Bản mới đã được tải sẵn. Cập nhật để dùng bản mới nhất.</span>
+        </div>
+        <div class="upd-actions">
+            <button type="button" id="updateNowBtn" class="upd-btn upd-btn-primary">Cập nhật ngay</button>
+            <button type="button" id="updateLaterBtn" class="upd-btn upd-btn-ghost">Để sau</button>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header -->
+    <header class="eastern-card-header text-paper-50 py-6 px-4 shadow-md no-print">
+        <div class="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3 text-center md:text-left">
+                <div class="w-12 h-12 rounded-full bg-gold-500/20 border border-gold-500 flex items-center justify-center shrink-0">
+                    <svg class="w-7 h-7 text-gold-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M12 2a5 5 0 0 1 0 10 5 5 0 0 0 0 10"/>
+                        <circle cx="12" cy="7" r="1.2" fill="currentColor"/>
+                        <circle cx="12" cy="17" r="1.2"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-serif text-2xl md:text-3xl font-bold tracking-wide text-gold-100">
+                        NGỌC HẠP THÔNG THƯ
+                    </h1>
+                    <p class="text-xs md:text-sm text-paper-200 mt-0.5">
+                        Hệ thống dữ liệu Trạch Cát, Lịch Vạn Niên &amp; Thọ Mai Gia Lễ
+                    </p>
+                </div>
+            </div>
+
+            <!-- Quick Demo Fill Buttons -->
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <button type="button" onclick="loadSample(1)" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-paper-50/15 hover:bg-paper-50/25 text-gold-100 border border-gold-500/50 transition cursor-pointer">
+                    Mẫu 1: Ất Sửu 1985 Khai trương
+                </button>
+                <button type="button" onclick="loadSample(2)" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-paper-50/15 hover:bg-paper-50/25 text-gold-100 border border-gold-500/50 transition cursor-pointer">
+                    Mẫu 2: Cụ 1932 mất 2026 Mai táng
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 md:py-8 space-y-8">
+
+        <!-- Input Form Card -->
+        <section class="bg-paper-50 rounded-2xl eastern-border overflow-hidden no-print">
+            <div class="px-6 py-4 bg-paper-100 border-b border-paper-300 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-cinnabar-600"></span>
+                    <h2 class="font-serif font-bold text-lg text-ink-900">Thông Tin Gia Chủ / Người Quá Cố &amp; Đại Sự</h2>
+                </div>
+                <span class="text-xs font-medium text-ink-500 hidden sm:inline">Chuẩn thuật toán Lịch Âm Việt Nam</span>
+            </div>
+
+            <form id="trachCatForm" class="p-6 space-y-6" onsubmit="handleLookup(event)">
+                <!-- Row 1: Name & Gender -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="md:col-span-2">
+                        <label for="fullName" class="block text-sm font-semibold text-ink-900 mb-1.5">
+                            Họ và Tên <span class="text-ink-500 font-normal">(Gia chủ hoặc Người quá cố)</span>
+                        </label>
+                        <input type="text" id="fullName" placeholder="Ví dụ: Nguyễn Văn An..." required
+                            class="w-full px-4 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:ring-2 focus:ring-cinnabar-600/30 focus:border-cinnabar-600 transition">
+                    </div>
+
+                    <div>
+                        <label for="gender" class="block text-sm font-semibold text-ink-900 mb-1.5">Giới tính</label>
+                        <select id="gender" class="w-full px-4 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:ring-2 focus:ring-cinnabar-600/30 focus:border-cinnabar-600">
+                            <option value="Nam">Nam</option>
+                            <option value="Nữ">Nữ</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Row 2: Date of Birth & Calendar Type -->
+                <div class="p-4 rounded-xl bg-paper-100/70 border border-paper-200 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <label class="text-sm font-semibold text-ink-900">
+                            Ngày, Tháng, Năm Sinh <span class="text-cinnabar-600">*</span>
+                        </label>
+                        <div class="inline-flex items-center gap-4 bg-white px-3 py-1.5 rounded-lg border border-paper-300">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-sm font-medium text-ink-900">
+                                <input type="radio" name="birthCalType" value="solar" checked class="accent-cinnabar-600 w-4 h-4">
+                                <span>Dương lịch</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-sm font-medium text-ink-900">
+                                <input type="radio" name="birthCalType" value="lunar" class="accent-cinnabar-600 w-4 h-4">
+                                <span>Âm lịch</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label for="birthDay" class="block text-xs text-ink-500 mb-1">Ngày sinh</label>
+                            <select id="birthDay" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
+                        </div>
+                        <div>
+                            <label for="birthMonth" class="block text-xs text-ink-500 mb-1">Tháng sinh</label>
+                            <select id="birthMonth" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
+                        </div>
+                        <div>
+                            <label for="birthYear" class="block text-xs text-ink-500 mb-1">Năm sinh</label>
+                            <select id="birthYear" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 3: Event Type Selection -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                        <label for="eventType" class="block text-sm font-semibold text-ink-900 mb-1.5">
+                            Chọn Loại Đại Sự Cần Tra Cứu <span class="text-cinnabar-600">*</span>
+                        </label>
+                        <select id="eventType" onchange="toggleEventMode()"
+                            class="w-full px-4 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 font-medium focus:outline-none focus:ring-2 focus:ring-cinnabar-600/30 focus:border-cinnabar-600">
+                            <option value="khai_truong">1. Khai trương, Cầu tài, Mở cửa hàng</option>
+                            <option value="cuoi_hoi">2. Cưới hỏi (Giá thú, Ăn hỏi, Đón dâu)</option>
+                            <option value="dong_tho">3. Động thổ, Xây dựng, Sửa chữa nhà</option>
+                            <option value="nhap_trach">4. Nhập trạch (Về nhà mới)</option>
+                            <option value="xuat_hanh">5. Xuất hành, Đi xa, Ký kết</option>
+                            <option value="mai_tang">6. Mai táng (Khâm liệm, Di quan, Hạ huyệt)</option>
+                        </select>
+                    </div>
+
+                    <!-- Standard Event Target Year & Month -->
+                    <div id="standardTargetBox" class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="targetYear" class="block text-sm font-semibold text-ink-900 mb-1.5">Năm dự kiến</label>
+                            <select id="targetYear" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600"></select>
+                        </div>
+                        <div>
+                            <label for="targetLunarMonth" class="block text-sm font-semibold text-ink-900 mb-1.5">Tháng Âm lịch</label>
+                            <select id="targetLunarMonth" class="w-full px-3 py-2.5 rounded-xl bg-white border border-paper-300 text-ink-900 focus:outline-none focus:border-cinnabar-600">
+                                <option value="0">Tất cả 12 tháng (Gợi ý tốt nhất)</option>
+                                <option value="1">Tháng Giêng (Tháng 1 ÂL)</option>
+                                <option value="2">Tháng Hai (Tháng 2 ÂL)</option>
+                                <option value="3">Tháng Ba (Tháng 3 ÂL)</option>
+                                <option value="4">Tháng Tư (Tháng 4 ÂL)</option>
+                                <option value="5">Tháng Năm (Tháng 5 ÂL)</option>
+                                <option value="6">Tháng Sáu (Tháng 6 ÂL)</option>
+                                <option value="7">Tháng Bảy (Tháng 7 ÂL)</option>
+                                <option value="8">Tháng Tám (Tháng 8 ÂL)</option>
+                                <option value="9">Tháng Chín (Tháng 9 ÂL)</option>
+                                <option value="10">Tháng Mười (Tháng 10 ÂL)</option>
+                                <option value="11" selected>Tháng Một (Tháng 11 ÂL)</option>
+                                <option value="12">Tháng Chạp (Tháng 12 ÂL)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Special Box for Mai Tang (Funeral) -->
+                <div id="maiTangTargetBox" class="hidden p-4 rounded-xl bg-cinnabar-600/5 border border-cinnabar-600/30 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-cinnabar-700 flex items-center gap-1.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                Thời Điểm Mất / Dự Kiến Làm Lễ Mai Táng
+                            </h3>
+                            <p class="text-xs text-ink-500">Dùng để bấm cung Trùng Tang / Nhập Mộ (Thọ Mai Gia Lễ) và tính giờ Khâm liệm, Hạ huyệt</p>
+                        </div>
+                        <div class="inline-flex items-center gap-4 bg-white px-3 py-1.5 rounded-lg border border-paper-300 shrink-0">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-ink-900">
+                                <input type="radio" name="deathCalType" value="solar" checked class="accent-cinnabar-600">
+                                <span>Dương lịch</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-ink-900">
+                                <input type="radio" name="deathCalType" value="lunar" class="accent-cinnabar-600">
+                                <span>Âm lịch</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label for="deathDay" class="block text-xs text-ink-700 font-medium mb-1">Ngày mất / lễ</label>
+                            <select id="deathDay" class="w-full px-3 py-2 rounded-xl bg-white border border-paper-300 text-ink-900"></select>
+                        </div>
+                        <div>
+                            <label for="deathMonth" class="block text-xs text-ink-700 font-medium mb-1">Tháng mất / lễ</label>
+                            <select id="deathMonth" class="w-full px-3 py-2 rounded-xl bg-white border border-paper-300 text-ink-900"></select>
+                        </div>
+                        <div>
+                            <label for="deathYear" class="block text-xs text-ink-700 font-medium mb-1">Năm mất / lễ</label>
+                            <select id="deathYear" class="w-full px-3 py-2 rounded-xl bg-white border border-paper-300 text-ink-900"></select>
+                        </div>
+                        <div>
+                            <label for="deathHourChi" class="block text-xs text-ink-700 font-medium mb-1">Giờ mất (Nếu có)</label>
+                            <select id="deathHourChi" class="w-full px-3 py-2 rounded-xl bg-white border border-paper-300 text-ink-900">
+                                <option value="0">Giờ Tý (23h-01h)</option>
+                                <option value="1">Giờ Sửu (01h-03h)</option>
+                                <option value="2">Giờ Dần (03h-05h)</option>
+                                <option value="3">Giờ Mão (05h-07h)</option>
+                                <option value="4">Giờ Thìn (07h-09h)</option>
+                                <option value="5" selected>Giờ Tỵ (09h-11h)</option>
+                                <option value="6">Giờ Ngọ (11h-13h)</option>
+                                <option value="7">Giờ Mùi (13h-15h)</option>
+                                <option value="8">Giờ Thân (15h-17h)</option>
+                                <option value="9">Giờ Dậu (17h-19h)</option>
+                                <option value="10">Giờ Tuất (19h-21h)</option>
+                                <option value="11">Giờ Hợi (21h-23h)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="pt-2 flex flex-col sm:flex-row items-center justify-end gap-3">
+                    <button type="submit" class="w-full sm:w-auto px-8 py-3 rounded-xl bg-cinnabar-600 hover:bg-cinnabar-700 active:scale-[0.99] text-white font-semibold shadow-md shadow-cinnabar-600/20 flex items-center justify-center gap-2 transition cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <span>Tra Cứu Ngày Giờ Tốt Xấu</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Result Section -->
+        <section id="resultSection" class="hidden space-y-6">
+            <!-- Action Toolbar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-paper-50 px-5 py-3 rounded-xl eastern-border no-print">
+                <span class="text-sm font-semibold text-ink-700">Phiếu Kết Quả Luận Giải Trạch Cát</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="copyResultText()" class="px-3.5 py-2 rounded-lg bg-paper-100 hover:bg-paper-200 text-ink-900 text-xs font-semibold border border-paper-300 flex items-center gap-1.5 transition cursor-pointer">
+                        <svg class="w-4 h-4 text-cinnabar-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                        <span>Sao chép kết quả</span>
+                    </button>
+                    <button type="button" onclick="window.print()" class="px-3.5 py-2 rounded-lg bg-cinnabar-600 hover:bg-cinnabar-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        <span>In phiếu tra cứu</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Output Container -->
+            <div id="resultContent" class="space-y-6"></div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-6 px-4 border-t border-paper-300 bg-paper-100/80 text-center text-xs text-ink-500 no-print">
+        <div class="max-w-5xl mx-auto space-y-1">
+            <p class="font-semibold text-ink-700">Hệ Thống Tra Cứu Trạch Cát Cổ Truyền — Ngọc Hạp Thông Thư (Triều Nguyễn) &amp; Thọ Mai Gia Lễ</p>
+            <p>Dữ liệu tính toán dựa trên thuật toán Lịch Âm Dương Việt Nam (Hồ Ngọc Đức) và quy tắc Bát Tự, 12 Trực, Hoàng Đạo, Cát/Hung Tinh chuẩn hóa.</p>
+            <p id="appVersionLine" class="upd-versionline">
+                <span id="appVersionText"></span>
+                <span id="appUpdateStatus" aria-live="polite"></span>
+                <button type="button" id="appCheckUpdateBtn" class="upd-link" data-action="check">Kiểm tra cập nhật</button>
+            </p>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT CORE ENGINE -->
+        <script src="version.js" defer></script>
+        <script src="app.js" defer></script>
+        <script src="pwa-update.js" defer></script>
+</body>
+</html>

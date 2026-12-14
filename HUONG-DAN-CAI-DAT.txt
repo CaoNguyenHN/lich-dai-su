@@ -1,0 +1,20 @@
+NGỌC HẠP THÔNG THƯ — CÀI ĐẶT LÊN ĐIỆN THOẠI / MÁY TÍNH (V1.2)
+
+CÀI LÊN HOSTING HTTPS
+1. Giải nén toàn bộ thư mục này.
+2. Upload toàn bộ nội dung (trừ thư mục cong-cu) lên một thư mục trên hosting, ví dụ public_html/ngoc-hap/.
+3. Mở https://tenmien-cua-ban/ngoc-hap/ bằng Chrome (Android/máy tính) hoặc Safari (iPhone).
+4. Mở ứng dụng khi còn mạng và chờ tải xong lần đầu. Sau đó:
+   - Android/Chrome: chọn "Cài đặt ứng dụng" hoặc "Thêm vào màn hình chính".
+   - iPhone/iPad: Safari > Chia sẻ > Thêm vào màn hình chính.
+5. Tắt mạng và mở biểu tượng trên màn hình để kiểm tra chế độ offline.
+
+CẬP NHẬT
+- Khi có Internet, ứng dụng tự kiểm tra bản mới, tải nền và hiện thông báo. Bấm "Cập nhật ngay" để dùng bản mới, hoặc "Để sau".
+- Không có Internet: ứng dụng dùng bản đã cài gần nhất.
+- Hướng dẫn phát hành bản mới: xem HUONG-DAN-TRIEN-KHAI.txt.
+
+LƯU Ý
+- PWA cần HTTPS (localhost chỉ dùng để thử). Không mở index.html trực tiếp bằng file://.
+- Service worker chỉ lưu tài nguyên cùng tên miền. Phần tra cứu không cần máy chủ API.
+- Bản này không thay đổi công thức/thuật toán tính ngày.

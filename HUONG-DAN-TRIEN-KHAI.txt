@@ -1,0 +1,46 @@
+NGỌC HẠP THÔNG THƯ PWA V1.2 - CẬP NHẬT TỰ ĐỘNG CÓ THÔNG BÁO
+
+CẤU TRÚC
+- index.html           Giao diện HTML (có khung thông báo cập nhật + dòng phiên bản ở chân trang).
+- styles.min.css       CSS giao diện + Tailwind offline đã minify (kèm kiểu cho thông báo cập nhật).
+- app.js               Thuật toán và logic tra cứu. KHÔNG đổi so với V1.1 (chỉ gỡ đoạn đăng ký service worker, chuyển sang pwa-update.js).
+- version.js           SỐ PHIÊN BẢN dùng chung cho trang và service worker. Đây là tệp quyết định việc phát hiện bản mới.
+- pwa-update.js        Kiểm tra cập nhật, hiển thị thông báo, nút "Cập nhật ngay" / "Để sau".
+- service-worker.js    Tải sẵn tệp về nền, giữ bản mới ở trạng thái chờ cho tới khi người dùng đồng ý, phục vụ offline.
+- manifest.webmanifest, icons/
+- .htaccess            Nén HTTP + bắt buộc kiểm tra lại service-worker.js, version.js, index.html với máy chủ.
+- cong-cu/             Công cụ phát hành (KHÔNG upload lên hosting).
+
+CÀI ĐẶT LẦN ĐẦU
+1. Upload toàn bộ tệp và thư mục (trừ cong-cu/) lên cùng một thư mục trên hosting HTTPS.
+2. Mở URL ứng dụng khi có Internet, chờ tải xong rồi cài lên màn hình chính.
+3. Mở lại ứng dụng khi offline để kiểm tra.
+
+NÂNG CẤP TỪ V1.1 LÊN V1.2
+- Chỉ cần upload đè toàn bộ tệp V1.2 lên thư mục cũ (gồm tệp mới version.js và pwa-update.js).
+- Thiết bị đang dùng V1.1 sẽ tự chuyển sang V1.2 ở lần mở có Internet kế tiếp (một lần duy nhất, không hỏi, vì V1.1 chưa có giao diện thông báo; trang có thể tự tải lại một lần).
+- Từ V1.2 trở đi, mọi bản cập nhật đều có thông báo.
+
+CÁCH HOẠT ĐỘNG CỦA CẬP NHẬT
+1. Mở ứng dụng có Internet -> tự kiểm tra. Ứng dụng cũng kiểm tra lại khi quay lại từ nền, khi có mạng trở lại và mỗi 60 phút khi đang mở.
+2. Có bản mới -> tự tải toàn bộ tệp về nền. Chỉ khi tải đủ mới coi là sẵn sàng; thiếu tệp thì bỏ cả bộ, bản đang dùng không bị ảnh hưởng và lần sau sẽ thử lại.
+3. Tải xong -> hiện thông báo "Đã có bản cập nhật mới" kèm số phiên bản.
+4. "Cập nhật ngay" -> kích hoạt bản mới và tải lại trang.
+5. "Để sau" -> ẩn thông báo trong lần mở này (nút "Cập nhật ngay" vẫn ở chân trang). Bản mới vẫn nằm chờ và được nhắc lại ở lần mở sau.
+6. Không có Internet -> không kiểm tra; ứng dụng chạy hoàn toàn từ bản offline đã cài gần nhất.
+Chân trang có dòng "Phiên bản x.y.z" và nút "Kiểm tra cập nhật" để kiểm tra thủ công.
+
+PHÁT HÀNH BẢN MỚI (QUAN TRỌNG)
+Sau khi sửa index.html / styles.min.css / app.js / icon...:
+1. Chạy:  python3 cong-cu/tang-phien-ban.py 1.2.1
+   (đổi 1.2.1 thành số phiên bản mới; nếu bỏ trống số, công cụ chỉ cập nhật mã băm nội dung.)
+   Công cụ tự tính mã băm của các tệp ứng dụng và ghi vào version.js nên không thể quên báo cập nhật.
+2. Upload các tệp đã đổi LÊN HOSTING, bao gồm cả version.js. Upload version.js SAU CÙNG để thiết bị
+   không phát hiện bản mới khi các tệp khác chưa upload xong.
+3. Thêm tệp mới vào ứng dụng (ví dụ hình ảnh mới)? Thêm đường dẫn vào danh sách APP_SHELL trong service-worker.js.
+
+LƯU Ý
+- PWA cần HTTPS (localhost chỉ để thử). Không mở index.html trực tiếp bằng file://.
+- Nếu hosting có .htaccess riêng, hãy sao lưu và gộp các chỉ thị cần thiết, không ghi đè quy tắc hiện có.
+  Nếu dùng Nginx/LiteSpeed/CDN: đặt "Cache-Control: no-cache" cho service-worker.js, version.js, index.html; nếu dùng CDN, đừng để CDN lưu đệm hai tệp đầu quá lâu.
+- Không chỉnh sửa app.js nếu không có nhu cầu thay đổi thuật toán.

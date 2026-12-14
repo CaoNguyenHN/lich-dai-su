@@ -1,0 +1,18 @@
+CHECKLIST SAU KHI UPLOAD (V1.2)
+CÀI ĐẶT & OFFLINE
+[ ] Truy cập HTTPS, không có lỗi 404 với index.html, styles.min.css, app.js, version.js, pwa-update.js, manifest, service-worker.js.
+[ ] DevTools > Application > Manifest nhận đủ tên và icon.
+[ ] DevTools > Application > Service Workers báo Activated.
+[ ] Chân trang hiện "Phiên bản 1.2.0" (hoặc số phiên bản hiện hành).
+[ ] Tải trang khi online, bật chế độ máy bay rồi mở lại: ứng dụng vẫn chạy, chân trang báo "Đang ngoại tuyến – tiếp tục dùng bản đã cài".
+[ ] Kiểm tra các luồng: Mẫu 1, Mẫu 2, từng loại đại sự, tra cứu, in phiếu (thông báo cập nhật không xuất hiện khi in).
+[ ] iPhone: Safari > Chia sẻ > Thêm vào MH chính. Android: lời nhắc cài đặt, mở ở chế độ standalone.
+
+KIỂM TRA CẬP NHẬT (làm sau khi phát hành một bản thử, ví dụ 1.2.1)
+[ ] Máy đã cài bản cũ: mở ứng dụng khi có Internet -> sau vài giây hiện thông báo "Đã có bản cập nhật mới" kèm số phiên bản.
+[ ] Trước khi bấm, ứng dụng vẫn chạy bản cũ bình thường.
+[ ] Bấm "Để sau": thông báo ẩn; đóng và mở lại ứng dụng -> được nhắc lại.
+[ ] Bấm "Cập nhật ngay": trang tự tải lại, chân trang hiện số phiên bản mới.
+[ ] Bật chế độ máy bay: ứng dụng bản mới vẫn chạy offline.
+[ ] Nút "Kiểm tra cập nhật" ở chân trang báo "Bạn đang dùng bản mới nhất" khi không có bản mới.
+[ ] DevTools > Application > Cache Storage chỉ còn 1 bộ ngoc-hap-thong-thu-v<phiên bản>-<mã băm>.
