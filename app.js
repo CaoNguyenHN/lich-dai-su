@@ -189,7 +189,6 @@ const PI = Math.PI;
         function getLunarMonthDays(lunarMonth, lunarYear, lunarLeap = 0, timeZone = 7) {
             let s1 = convertLunar2Solar(1, lunarMonth, lunarYear, lunarLeap, timeZone);
             if (s1[0] === 0) return 0;
-            let jdStart = jdFromDate(s1[0], s1[1], s1[2]);
             let s30 = convertLunar2Solar(30, lunarMonth, lunarYear, lunarLeap, timeZone);
             if (s30[0] === 0) return 29;
             let checkLunar = convertSolar2Lunar(s30[0], s30[1], s30[2], timeZone);
@@ -299,6 +298,90 @@ const PI = Math.PI;
             return { status: "neutral", label: `Bản mệnh ${birthElement} - Ngày ${dayElement}`, score: 0 };
         }
 
+        function getDayCanChi(jd) {
+            let canIdx = (jd + 9) % 10;
+            let chiIdx = (jd + 1) % 12;
+            return {
+                canIdx,
+                chiIdx,
+                name: `${THIEN_CAN[canIdx]} ${DIA_CHI[chiIdx]}`
+            };
+        }
+
+        // Bảng 12 Trực
+        const TRUC_NAMES = [
+            "Trực Kiến", "Trực Trừ", "Trực Mãn", "Trực Bình",
+            "Trực Định", "Trực Chấp", "Trực Phá", "Trực Nguy",
+            "Trực Thành", "Trực Thu", "Trực Khai", "Trực Bế"
+        ];
+
+        function getTruc(lunarMonth, dayChiIdx) {
+            let monthChiIdx = (lunarMonth + 1) % 12;
+            let trucIdx = (dayChiIdx - monthChiIdx + 12) % 12;
+            return { idx: trucIdx, name: TRUC_NAMES[trucIdx] };
+        }
+
+        // Bảng 12 Sao Hoàng Đạo / Hắc Đạo theo ngày
+        const HOANG_DAO_STARS = [
+            { name: "Thanh Long", good: true },
+            { name: "Minh Đường", good: true },
+            { name: "Thiên Hình", good: false },
+            { name: "Chu Tước", good: false },
+            { name: "Kim Quỹ", good: true },
+            { name: "Bảo Quang", good: true },
+            { name: "Bạch Hổ", good: false },
+            { name: "Ngọc Đường", good: true },
+            { name: "Thiên Lao", good: false },
+            { name: "Nguyên Vũ", good: false },
+            { name: "Tư Mệnh", good: true },
+            { name: "Câu Trận", good: false }
+        ];
+
+        const MONTH_HD_START = [0, 2, 4, 6, 8, 10, 0, 2, 4, 6, 8, 10];
+
+        function getHoangDaoDay(lunarMonth, dayChiIdx) {
+            let startChi = MONTH_HD_START[(lunarMonth - 1) % 12];
+            let starIdx = (dayChiIdx - startChi + 12) % 12;
+            let star = HOANG_DAO_STARS[starIdx];
+            return {
+                name: star.name,
+                good: star.good,
+                label: star.good ? `${star.name} (Hoàng Đạo)` : `${star.name} (Hắc Đạo)`
+            };
+        }
+
+        // Bảng Giờ Hoàng Đạo theo Chi của Ngày
+        const GIO_HD_BY_DAY_CHI = {
+            0: [0, 1, 3, 6, 8, 9],
+            6: [0, 1, 3, 6, 8, 9],
+            1: [2, 3, 5, 8, 10, 11],
+            7: [2, 3, 5, 8, 10, 11],
+            2: [0, 1, 4, 5, 7, 10],
+            8: [0, 1, 4, 5, 7, 10],
+            3: [0, 2, 3, 6, 7, 9],
+            9: [0, 2, 3, 6, 7, 9],
+            4: [2, 4, 5, 8, 9, 11],
+            10: [2, 4, 5, 8, 9, 11],
+            5: [1, 4, 6, 7, 10, 11],
+            11: [1, 4, 6, 7, 10, 11]
+        };
+
+        // Bảng giờ Sát Chủ trong ngày theo Địa Chi của ngày (Tránh khi làm đại sự)
+        const GIO_SAT_CHU_MAP = {
+            0: [3, 6],
+            1: [4, 7],
+            2: [5, 8],
+            3: [6, 9],
+            4: [7, 10],
+            5: [8, 11],
+            6: [9, 0],
+            7: [10, 1],
+            8: [11, 2],
+            9: [0, 3],
+            10: [1, 4],
+            11: [2, 5]
+        };
+
         /**
          * ============================================================================
          * 3. NHỊ THẬP BÁT TÚ (28 SAO) & HỆ THỐNG ĐẦY ĐỦ 115 CÁT TINH / HUNG TINH
@@ -344,17 +427,7 @@ const PI = Math.PI;
         // Quy ước Can: Giáp=0, Ất=1, Bính=2, Đinh=3, Mậu=4, Kỷ=5, Canh=6, Tân=7, Nhâm=8, Quý=9
         // Quy ước Chi: Tý=0, Sửu=1, Dần=2, Mão=3, Thìn=4, Tỵ=5, Ngọ=6, Mùi=7, Thân=8, Dậu=9, Tuất=10, Hợi=11
 
-        // Danh sách cố định Can-Chi cho U Vi Tinh, Mãn Đức Tinh, Thiên Xá & Bất Tương 12 tháng
-        const U_VI_TINH_PAIRS = [
-            [0,0], [1,1], [2,2], [0,10], [1,11], [2,0], [0,8], [1,9], [2,10],
-            [6,6], [7,7], [8,8], [6,4], [7,5], [8,6], [6,2], [7,3], [8,4]
-        ];
-
-        const MAN_DUC_TINH_PAIRS = [
-            [2,6], [3,7], [4,8], [2,4], [3,5], [4,6], [2,2], [3,3], [4,4],
-            [8,0], [9,1], [0,2], [8,10], [9,11], [0,0], [8,8], [9,9], [0,10]
-        ];
-
+        // Danh sách cố định Can-Chi cho Bất Tương 12 tháng
         const BAT_TUONG_BY_MONTH = [
             // T1: Bính Dần, Đinh Mão, Bính Tý, Kỷ Mão, Mậu Tý, Canh Dần, Tân Mão, Nhâm Tý, Quý Mão, Giáp Tý, Ất Sửu, Bính Thìn
             [[2,2], [3,3], [2,0], [5,3], [4,0], [6,2], [7,3], [8,0], [9,3], [0,0], [1,1], [2,4]],
@@ -382,27 +455,27 @@ const PI = Math.PI;
             [[1,3], [2,4], [3,3], [4,4], [5,3], [6,4], [7,3], [9,3], [0,4], [1,1], [2,2], [4,6]]
         ];
 
-        function hasCanChiPair(list, canIdx, chiIdx) {
-            return list.some(p => p[0] === canIdx && p[1] === chiIdx);
+        function hasCanChiPair(pairs, canIdx, chiIdx) {
+            return pairs.some(p => p[0] === canIdx && p[1] === chiIdx);
         }
 
         const NGOC_HAP_RULES = {
             // ================= CÁT TINH NHẬT THẦN =================
             thienDucRules: [
-                { type: "can", val: 3 },  { type: "chi", val: 8 },  { type: "can", val: 8 },  { type: "can", val: 7 },
-                { type: "chi", val: 11 }, { type: "can", val: 0 },  { type: "can", val: 9 },  { type: "chi", val: 2 },
-                { type: "can", val: 2 },  { type: "can", val: 1 },  { type: "chi", val: 5 },  { type: "can", val: 6 }
+                { type: 'can', val: 3 },  { type: 'chi', val: 8 },  { type: 'can', val: 8 },  { type: 'can', val: 7 },
+                { type: 'chi', val: 11 }, { type: 'can', val: 0 },  { type: 'can', val: 9 },  { type: 'chi', val: 2 },
+                { type: 'can', val: 2 },  { type: 'can', val: 1 },  { type: 'chi', val: 5 },  { type: 'can', val: 6 }
             ],
             thienDucHopRules: [
-                { type: "can", val: 8 },  { type: "chi", val: 5 },  { type: "can", val: 3 },  { type: "can", val: 2 },
-                { type: "chi", val: 2 },  { type: "can", val: 5 },  { type: "can", val: 4 },  { type: "chi", val: 11 },
-                { type: "can", val: 7 },  { type: "can", val: 6 },  { type: "chi", val: 8 },  { type: "can", val: 1 }
+                { type: 'can', val: 8 },  { type: 'chi', val: 5 },  { type: 'can', val: 3 },  { type: 'can', val: 2 },
+                { type: 'chi', val: 2 },  { type: 'can', val: 5 },  { type: 'can', val: 4 },  { type: 'chi', val: 11 },
+                { type: 'can', val: 7 },  { type: 'can', val: 6 },  { type: 'chi', val: 8 },  { type: 'can', val: 1 }
             ],
             nguyetDucCan:    [2, 0, 8, 6, 2, 0, 8, 6, 2, 0, 8, 6],
             nguyetDucHopCan: [7, 5, 3, 1, 7, 5, 3, 1, 7, 5, 3, 1],
             thienTaiChi:     [4, 6, 8, 10, 0, 2, 4, 6, 8, 10, 0, 2],
             diaTaiChi:       [5, 7, 9, 11, 1, 3, 5, 7, 9, 11, 1, 3],
-            nguyetTaiChi:    [6, 5, 1, 7, 10, 11, 6, 5, 1, 7, 10, 11],
+            nguyetTaiChi:    [6, 5, 5, 7, 9, 11, 6, 5, 5, 7, 9, 11],
             locKhoChi:       [4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3],
             thienPhuChi:     [4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3],
             sinhKhiChi:      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
@@ -414,17 +487,23 @@ const PI = Math.PI;
             amDucChi:        [9, 7, 5, 3, 1, 11, 9, 7, 5, 3, 1, 11],
             phucSinhChi:     [9, 3, 10, 4, 11, 5, 0, 6, 1, 7, 2, 8],
 
-            // --- Bổ sung Nhóm 1 Cát Tinh: Tốt cho mọi việc ---
+            // --- Nhóm 1 Cát Tinh: Tốt cho mọi việc (Chuẩn Ngọc Hạp Triều Nguyễn) ---
             thienQuyCans:    [[0,1], [0,1], [0,1], [2,3], [2,3], [2,3], [6,7], [6,7], [6,7], [8,9], [8,9], [8,9]],
-            thienQuanChi:    [10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            thienQuanChi:    [10, 0, 2, 4, 6, 8, 10, 0, 2, 4, 6, 8],
             nguyetAnCan:     [2, 3, 6, 5, 4, 7, 8, 9, 6, 1, 0, 7],
             nguyetKhongCan:  [8, 6, 2, 0, 8, 6, 2, 0, 8, 6, 2, 0],
             catKhanhChi:     [9, 2, 11, 4, 1, 6, 3, 8, 5, 10, 7, 0],
-            quanNhatChi:     [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5],
-            phoHoChi:        [8, 7, 6, 5, 4, 3, 2, 1, 0, 11, 10, 9],
-            daiHongSaChis:   [[0,1], [0,1], [0,1], [4,5], [4,5], [4,5], [6,7], [6,7], [6,7], [8,9], [8,9], [8,9]],
+            uViTinhChi:      [11, 4, 1, 6, 3, 8, 5, 10, 7, 0, 9, 2],
+            manDucTinhChi:   [2, 7, 4, 9, 6, 11, 8, 1, 10, 3, 0, 5],
+            tueHopChi:       [1, 0, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2],
+            quanNhatChi:     [3, 3, 3, 6, 6, 6, 9, 9, 9, 0, 0, 0],
+            phoHoChi:        [8, 2, 9, 3, 10, 4, 11, 5, 0, 6, 1, 7],
+            daiHongSaChis:   [[0,1], [0,1], [0,1], [4,5], [4,5], [4,5], [6,7], [6,7], [6,7], [8,10], [8,10], [8,10]],
+            nguyetGiaiChi:   [8, 8, 9, 9, 10, 10, 11, 11, 6, 6, 7, 7],
+            hoangAnChi:      [10, 1, 2, 5, 9, 3, 0, 6, 11, 4, 8, 7],
+            minhTinhChi:     [8, 10, 0, 2, 4, 6, 8, 10, 0, 2, 4, 6],
 
-            // --- Bổ sung Nhóm 2 Cát Tinh: Tốt cho cưới hỏi, hỷ sự ---
+            // --- Nhóm 2 Cát Tinh: Tốt cho cưới hỏi, hỷ sự ---
             tamHopChis: [
                 [6,10], [11,7], [8,0], [9,1], [2,10], [11,3],
                 [0,4],  [5,1],  [2,6], [3,7], [8,4],  [5,9]
@@ -432,35 +511,36 @@ const PI = Math.PI;
             lucHopChi:       [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
             mauThuongChis: [
                 [11,0], [11,0], [11,0], [2,3], [2,3], [2,3],
-                [4,10,1,7], [4,10,1,7], [4,10,1,7], [8,9], [8,9], [8,9]
+                [4,1], [4,1], [4,1], [8,9], [8,9], [8,9]
             ],
-            ichHauChi:       [5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4],
-            tucTheChi:       [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5],
+            ichHauChi:       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+            tucTheChi:       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0],
             vuongNhatChi:    [2, 2, 2, 5, 5, 5, 8, 8, 8, 11, 11, 11],
 
-            // --- Bổ sung Nhóm 3 Cát Tinh: Tốt cho xây dựng, động thổ ---
+            // --- Nhóm 3 Cát Tinh: Tốt cho xây dựng, động thổ ---
             nguPhuChi:       [11, 2, 5, 8, 11, 2, 5, 8, 11, 2, 5, 8],
             duongDucChi:     [7, 9, 11, 1, 3, 5, 7, 9, 11, 1, 3, 5],
+            phucHauChi:      [2, 2, 2, 5, 5, 5, 8, 8, 8, 11, 11, 11],
 
-            // --- Bổ sung Nhóm 4 Cát Tinh: Tốt cho cầu phúc, tế tự, giải oan ---
+            // --- Nhóm 4 Cát Tinh: Tốt cho cầu phúc, tế tự, giải oan ---
             thienXaPairs: [
                 [4,2], [4,2], [4,2], [0,6], [0,6], [0,6],
                 [4,8], [4,8], [4,8], [0,0], [0,0], [0,0]
             ],
             thienYChi:       [10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
             giaiThanChi:     [8, 8, 10, 10, 0, 0, 2, 2, 4, 4, 6, 6],
+            thienGiaiChi:    [8, 8, 10, 10, 0, 0, 2, 2, 4, 4, 6, 6],
             thanhTamChi:     [11, 5, 0, 6, 1, 7, 2, 8, 3, 9, 4, 10],
             truThanChis:     [8, 9],
             yeuAnChi:        [2, 8, 3, 9, 4, 10, 5, 11, 6, 0, 7, 1],
-            hoatDieuChi:     [5, 10, 3, 8, 1, 6, 11, 4, 9, 2, 7, 0],
+            hoatDieuChi:     [5, 10, 7, 0, 9, 2, 11, 4, 1, 6, 3, 8],
             catKyChi:        [3, 3, 3, 6, 6, 6, 9, 9, 9, 0, 0, 0],
 
-            // --- Bổ sung Nhóm 5 Cát Tinh: Tốt cho xuất hành, giao dịch, khai trương ---
+            // --- Nhóm 5 Cát Tinh: Tốt cho xuất hành, giao dịch, khai trương ---
             dichMaChi:       [8, 5, 2, 11, 8, 5, 2, 11, 8, 5, 2, 11],
-            thoiDucChi:      [6, 6, 6, 4, 4, 4, 0, 0, 0, 2, 2, 2],
+            danNhatThoiDuc:  [6, 6, 6, 9, 9, 9, 0, 0, 0, 3, 3, 3],
             lucNghiChi:      [4, 3, 2, 1, 0, 11, 10, 9, 8, 7, 6, 5],
             duTuongChi:      [5, 11, 6, 0, 7, 1, 8, 2, 9, 3, 10, 4],
-            danNhatChi:      [6, 6, 6, 9, 9, 9, 0, 0, 0, 3, 3, 3],
 
             // ================= HUNG SÁT NHẬT THẦN =================
             satChuDuongChi:  [5, 0, 7, 3, 8, 10, 1, 11, 6, 9, 2, 4],
@@ -481,7 +561,7 @@ const PI = Math.PI;
             tieuHongSaChi:   [5, 9, 1, 5, 9, 1, 5, 9, 1, 5, 9, 1],
             nguyetPhaChi:    [8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7],
 
-            // --- Bổ sung Nhóm 1 Hung Tinh: Xấu cho mọi việc ---
+            // --- Nhóm 1 Hung Tinh: Xấu cho mọi việc ---
             hoangVuChis: [
                 [5,9,1], [5,9,1], [5,9,1], [8,0,4], [8,0,4], [8,0,4],
                 [11,3,7], [11,3,7], [11,3,7], [2,6,10], [2,6,10], [2,6,10]
@@ -489,6 +569,7 @@ const PI = Math.PI;
             thienLaiChi:     [9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3, 0],
             bangTieuChi:     [5, 0, 1, 8, 3, 10, 11, 6, 7, 2, 9, 4],
             nguyetHinhChi:   [5, 0, 4, 8, 6, 1, 2, 9, 7, 11, 3, 10],
+            toiChiChi:       [6, 0, 7, 1, 8, 2, 9, 3, 10, 4, 11, 5],
 
             // --- Cưới hỏi ---
             coThanChi:       [10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -498,7 +579,6 @@ const PI = Math.PI;
             nguyetYemChi:    [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 11],
             nhanCachChi:     [9, 7, 5, 3, 1, 11, 9, 7, 5, 3, 1, 11],
             lySangChi:       [9, 9, 9, 2, 2, 2, 10, 10, 10, 5, 5, 5],
-            // Bổ sung Nhóm 3 Hung Tinh: Kỵ cưới hỏi
             thanCachChi:     [5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4],
             nguyetHuChi:     [1, 10, 7, 4, 1, 10, 7, 4, 1, 10, 7, 4],
 
@@ -513,13 +593,17 @@ const PI = Math.PI;
             thoOnChi:        [4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3],
             diaPhaChi:       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0],
             loBanSatChi:     [0, 0, 0, 3, 3, 3, 6, 6, 6, 9, 9, 9],
-            // Bổ sung Nhóm 2 Hung Tinh: Kỵ xây dựng, động thổ
             lucBatThanhChi:  [2, 6, 10, 5, 9, 1, 8, 0, 4, 11, 3, 7],
-            hoaTaiChi:       [1, 7, 3, 9, 1, 7, 3, 9, 1, 7, 3, 9],
+            hoaTaiChi:       [1, 7, 2, 8, 3, 9, 4, 10, 5, 11, 6, 0],
             nguyetHoaChi:    [5, 4, 3, 2, 1, 0, 11, 10, 9, 8, 7, 6],
-            thienHoaChi:     [0, 3, 6, 9, 0, 3, 6, 9, 0, 3, 6, 9],
+            thienNgucHoaChi: [0, 3, 6, 9, 0, 3, 6, 9, 0, 3, 6, 9],
             daiSatChi:       [6, 3, 0, 9, 6, 3, 0, 9, 6, 3, 0, 9],
-            phuDauSatChi:    [4, 4, 4, 7, 7, 7, 10, 10, 10, 1, 1, 1],
+            phuDauSatChi:    [4, 4, 4, 7, 7, 7, 9, 9, 9, 0, 0, 0],
+            nguyetKienCSChi: [3, 3, 3, 6, 6, 6, 9, 9, 9, 0, 0, 0],
+            thienDiaChinhCS: [
+                [9, 3], [9, 3], [9, 3], [2, 6], [2, 6], [2, 6],
+                [3, 9], [3, 9], [3, 9], [6, 0], [6, 0], [6, 0]
+            ],
 
             // --- Nhập trạch ---
             thienOnChi:      [11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
@@ -538,7 +622,6 @@ const PI = Math.PI;
             hoangSaChi:      [6, 2, 0, 6, 2, 0, 6, 2, 0, 6, 2, 0],
             kiepSatChi:      [11, 8, 5, 2, 11, 8, 5, 2, 11, 8, 5, 2],
             diaTacChi:       [1, 0, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2],
-            // Bổ sung Nhóm 4 Hung Tinh: Kỵ xuất hành
             loiCongChi:      [2, 11, 5, 8, 2, 11, 5, 8, 2, 11, 5, 8],
 
             // --- Mai táng ---
@@ -547,8 +630,8 @@ const PI = Math.PI;
             tamTangChi:      [4, 4, 4, 7, 7, 7, 10, 10, 10, 1, 1, 1],
             nguHuChi:        [5, 9, 1, 8, 0, 4, 11, 3, 7, 2, 6, 10],
             thoCamChi:       [11, 11, 11, 2, 2, 2, 5, 5, 5, 8, 8, 8],
-            // Bổ sung Nhóm 5 Hung Tinh: Kỵ an táng, cải táng
-            daoChiemChi:     [11, 2, 5, 8, 11, 2, 5, 8, 11, 2, 5, 8]
+            daoChiemChi:     [11, 2, 5, 8, 11, 2, 5, 8, 11, 2, 5, 8],
+            quyKhocChi:      10
         };
 
         const TAM_NUONG_DAYS = [3, 7, 13, 18, 22, 27];
@@ -558,22 +641,20 @@ const PI = Math.PI;
             7: [1, 29], 8: [27], 9: [25], 10: [23], 11: [21], 12: [19]
         };
 
-        // Phân tích toàn bộ 115 Thần Sát (Cát tinh & Hung tinh) của một ngày
-        function analyzeDayNgocHap(lunarDay, lunarMonth, dayCanIdx, dayChiIdx, yearCanIdx, yearChiIdx) {
-            let mIdx = lunarMonth - 1;
+        function analyzeDayNgocHap(lunarDay, lunarMonth, dayCanIdx, dayChiIdx) {
+            let mIdx = (lunarMonth - 1) % 12;
             let goodStars = [];
             let badStars = [];
 
             // ================= 1. CÁT TINH =================
             const tdRule = NGOC_HAP_RULES.thienDucRules[mIdx];
-            if ((tdRule.type === "can" && dayCanIdx === tdRule.val) || (tdRule.type === "chi" && dayChiIdx === tdRule.val)) {
+            if ((tdRule.type === 'can' && dayCanIdx === tdRule.val) || (tdRule.type === 'chi' && dayChiIdx === tdRule.val)) {
                 goodStars.push("Thiên Đức");
             }
             const tdhRule = NGOC_HAP_RULES.thienDucHopRules[mIdx];
-            if ((tdhRule.type === "can" && dayCanIdx === tdhRule.val) || (tdhRule.type === "chi" && dayChiIdx === tdhRule.val)) {
+            if ((tdhRule.type === 'can' && dayCanIdx === tdhRule.val) || (tdhRule.type === 'chi' && dayChiIdx === tdhRule.val)) {
                 goodStars.push("Thiên Đức Hợp");
             }
-
             if (dayCanIdx === NGOC_HAP_RULES.nguyetDucCan[mIdx]) goodStars.push("Nguyệt Đức");
             if (dayCanIdx === NGOC_HAP_RULES.nguyetDucHopCan[mIdx]) goodStars.push("Nguyệt Đức Hợp");
             if (dayChiIdx === NGOC_HAP_RULES.thienTaiChi[mIdx]) goodStars.push("Thiên Tài");
@@ -598,12 +679,15 @@ const PI = Math.PI;
             if (dayCanIdx === NGOC_HAP_RULES.nguyetAnCan[mIdx]) goodStars.push("Nguyệt Ân");
             if (dayCanIdx === NGOC_HAP_RULES.nguyetKhongCan[mIdx]) goodStars.push("Nguyệt Không");
             if (dayChiIdx === NGOC_HAP_RULES.catKhanhChi[mIdx]) goodStars.push("Cát Khánh");
-            if (hasCanChiPair(U_VI_TINH_PAIRS, dayCanIdx, dayChiIdx)) goodStars.push("U Vi Tinh");
-            if (hasCanChiPair(MAN_DUC_TINH_PAIRS, dayCanIdx, dayChiIdx)) goodStars.push("Mãn Đức Tinh");
-            if (isCanHop(dayCanIdx, yearCanIdx) && isLucHop(dayChiIdx, yearChiIdx)) goodStars.push("Tuế Hợp");
+            if (dayChiIdx === NGOC_HAP_RULES.uViTinhChi[mIdx]) goodStars.push("U Vi Tinh");
+            if (dayChiIdx === NGOC_HAP_RULES.manDucTinhChi[mIdx]) goodStars.push("Mãn Đức Tinh");
+            if (dayChiIdx === NGOC_HAP_RULES.tueHopChi[mIdx]) goodStars.push("Tuế Hợp");
             if (dayChiIdx === NGOC_HAP_RULES.quanNhatChi[mIdx]) goodStars.push("Quan Nhật");
             if (dayChiIdx === NGOC_HAP_RULES.phoHoChi[mIdx]) goodStars.push("Phổ Hộ");
             if ((NGOC_HAP_RULES.daiHongSaChis[mIdx] || []).includes(dayChiIdx)) goodStars.push("Đại Hồng Sa");
+            if (dayChiIdx === NGOC_HAP_RULES.nguyetGiaiChi[mIdx]) goodStars.push("Nguyệt Giải");
+            if (dayChiIdx === NGOC_HAP_RULES.hoangAnChi[mIdx]) goodStars.push("Hoàng Ân");
+            if (dayChiIdx === NGOC_HAP_RULES.minhTinhChi[mIdx]) goodStars.push("Minh Tinh");
 
             // Nhóm 2 Cát Tinh mới bổ sung (Cưới hỏi)
             if ((NGOC_HAP_RULES.tamHopChis[mIdx] || []).includes(dayChiIdx)) goodStars.push("Tam Hợp");
@@ -617,12 +701,14 @@ const PI = Math.PI;
             // Nhóm 3 Cát Tinh mới bổ sung (Xây dựng, động thổ)
             if (dayChiIdx === NGOC_HAP_RULES.nguPhuChi[mIdx]) goodStars.push("Ngũ Phú");
             if (dayChiIdx === NGOC_HAP_RULES.duongDucChi[mIdx]) goodStars.push("Dương Đức");
+            if (dayChiIdx === NGOC_HAP_RULES.phucHauChi[mIdx]) goodStars.push("Phúc Hậu");
 
             // Nhóm 4 Cát Tinh mới bổ sung (Cầu phúc, tế tự, giải oan)
             const txPair = NGOC_HAP_RULES.thienXaPairs[mIdx];
             if (dayCanIdx === txPair[0] && dayChiIdx === txPair[1]) goodStars.push("Thiên Xá");
             if (dayChiIdx === NGOC_HAP_RULES.thienYChi[mIdx]) goodStars.push("Thiên Y");
             if (dayChiIdx === NGOC_HAP_RULES.giaiThanChi[mIdx]) goodStars.push("Giải Thần");
+            if (dayChiIdx === NGOC_HAP_RULES.thienGiaiChi[mIdx]) goodStars.push("Thiên Giải");
             if (dayChiIdx === NGOC_HAP_RULES.thanhTamChi[mIdx]) goodStars.push("Thánh Tâm");
             if (NGOC_HAP_RULES.truThanChis.includes(dayChiIdx)) goodStars.push("Trừ Thần");
             if (dayChiIdx === NGOC_HAP_RULES.yeuAnChi[mIdx]) goodStars.push("Yếu An");
@@ -631,10 +717,12 @@ const PI = Math.PI;
 
             // Nhóm 5 Cát Tinh mới bổ sung (Xuất hành, giao dịch, khai trương)
             if (dayChiIdx === NGOC_HAP_RULES.dichMaChi[mIdx]) goodStars.push("Dịch Mã");
-            if (dayChiIdx === NGOC_HAP_RULES.thoiDucChi[mIdx]) goodStars.push("Thời Đức");
+            if (dayChiIdx === NGOC_HAP_RULES.danNhatThoiDuc[mIdx]) {
+                goodStars.push("Dân Nhật");
+                goodStars.push("Thời Đức");
+            }
             if (dayChiIdx === NGOC_HAP_RULES.lucNghiChi[mIdx]) goodStars.push("Lục Nghi");
             if (dayChiIdx === NGOC_HAP_RULES.duTuongChi[mIdx]) goodStars.push("Dữ Tương");
-            if (dayChiIdx === NGOC_HAP_RULES.danNhatChi[mIdx]) goodStars.push("Dân Nhật");
 
             // ================= 2. HUNG TINH CHUNG =================
             if (dayChiIdx === NGOC_HAP_RULES.satChuDuongChi[mIdx]) badStars.push("Sát Chủ Dương");
@@ -642,7 +730,10 @@ const PI = Math.PI;
             const thoTuPair = NGOC_HAP_RULES.thoTuRules[mIdx];
             if (dayCanIdx === thoTuPair[0] && dayChiIdx === thoTuPair[1]) badStars.push("Thọ Tử");
             if (dayChiIdx === NGOC_HAP_RULES.vangVongChi[mIdx]) badStars.push("Vãng Vong");
-            if (dayChiIdx === NGOC_HAP_RULES.bachHoChi[mIdx]) badStars.push("Bạch Hổ");
+            // Bạch Hổ gặp Thiên Giải sẽ hóa giải hung khí thành cát tinh
+            if (dayChiIdx === NGOC_HAP_RULES.bachHoChi[mIdx] && !goodStars.includes("Thiên Giải")) {
+                badStars.push("Bạch Hổ");
+            }
             if (dayChiIdx === NGOC_HAP_RULES.huyenVuChi[mIdx]) badStars.push("Huyền Vũ");
             if (dayChiIdx === NGOC_HAP_RULES.cauTranChi[mIdx]) badStars.push("Câu Trận");
             if (dayChiIdx === NGOC_HAP_RULES.thienCuongChi[mIdx]) badStars.push("Thiên Cương");
@@ -658,11 +749,11 @@ const PI = Math.PI;
             if (dayChiIdx === NGOC_HAP_RULES.thienLaiChi[mIdx]) badStars.push("Thiên Lại");
             if (dayChiIdx === NGOC_HAP_RULES.bangTieuChi[mIdx]) badStars.push("Băng Tiêu Ngọa Hãm");
             if (dayChiIdx === NGOC_HAP_RULES.nguyetHinhChi[mIdx]) badStars.push("Nguyệt Hình");
+            if (dayChiIdx === NGOC_HAP_RULES.toiChiChi[mIdx]) badStars.push("Tội Chỉ");
 
             let hdObj = getHoangDaoDay(lunarMonth, dayChiIdx);
-            if (!hdObj.good && hdObj.name === "Chu Tước") badStars.push("Chu Tước Hắc Đạo");
+            if (hdObj.name === "Chu Tước") badStars.push("Chu Tước Hắc Đạo");
 
-            // ================= 3. HUNG TINH CHUYÊN BIỆT =================
             // Cưới hỏi
             if (dayChiIdx === NGOC_HAP_RULES.coThanChi[mIdx]) badStars.push("Cô Thần");
             if (dayChiIdx === NGOC_HAP_RULES.quaTuChi[mIdx]) badStars.push("Quả Tú");
@@ -688,9 +779,15 @@ const PI = Math.PI;
             if (dayChiIdx === NGOC_HAP_RULES.lucBatThanhChi[mIdx]) badStars.push("Lục Bất Thành");
             if (dayChiIdx === NGOC_HAP_RULES.hoaTaiChi[mIdx]) badStars.push("Hỏa Tai");
             if (dayChiIdx === NGOC_HAP_RULES.nguyetHoaChi[mIdx]) badStars.push("Nguyệt Hỏa");
-            if (dayChiIdx === NGOC_HAP_RULES.thienHoaChi[mIdx]) badStars.push("Thiên Hỏa");
+            if (dayChiIdx === NGOC_HAP_RULES.thienNgucHoaChi[mIdx]) {
+                badStars.push("Thiên Ngục");
+                badStars.push("Thiên Hỏa");
+            }
             if (dayChiIdx === NGOC_HAP_RULES.daiSatChi[mIdx]) badStars.push("Đại Sát");
             if (dayChiIdx === NGOC_HAP_RULES.phuDauSatChi[mIdx]) badStars.push("Phủ Đầu Sát");
+            if (dayChiIdx === NGOC_HAP_RULES.nguyetKienCSChi[mIdx]) badStars.push("Nguyệt Kiến Chuyển Sát");
+            const tdChinhPair = NGOC_HAP_RULES.thienDiaChinhCS[mIdx];
+            if (dayCanIdx === tdChinhPair[0] && dayChiIdx === tdChinhPair[1]) badStars.push("Thiên Địa Chính Chuyển");
 
             // Nhập trạch
             if (dayChiIdx === NGOC_HAP_RULES.thienOnChi[mIdx]) badStars.push("Thiên Ôn");
@@ -714,234 +811,106 @@ const PI = Math.PI;
             if (dayChiIdx === NGOC_HAP_RULES.nguHuChi[mIdx]) badStars.push("Ngũ Hư");
             if (dayChiIdx === NGOC_HAP_RULES.thoCamChi[mIdx]) badStars.push("Thổ Cẩm");
             if (dayChiIdx === NGOC_HAP_RULES.daoChiemChi[mIdx]) badStars.push("Đao Chiêm");
+            if (dayChiIdx === NGOC_HAP_RULES.quyKhocChi) badStars.push("Quỷ Khốc");
 
             // Ngày kỵ cố định
             if (TAM_NUONG_DAYS.includes(lunarDay)) badStars.push("Tam Nương");
             if (NGUYET_KY_DAYS.includes(lunarDay)) badStars.push("Nguyệt Kỵ");
             if ((DUONG_CONG_KY[lunarMonth] || []).includes(lunarDay)) badStars.push("Dương Công Kỵ Nhật");
 
-            // Thiên Địa Chuyển Sát (Chuẩn cặp Can - Chi theo 4 mùa)
-            if ([1, 2, 3].includes(lunarMonth) && dayChiIdx === 3 && [1, 7].includes(dayCanIdx)) badStars.push("Thiên Địa Chuyển Sát");
-            if ([4, 5, 6].includes(lunarMonth) && dayChiIdx === 6 && [2, 4].includes(dayCanIdx)) badStars.push("Thiên Địa Chuyển Sát");
-            if ([7, 8, 9].includes(lunarMonth) && dayChiIdx === 9 && [7, 9].includes(dayCanIdx)) badStars.push("Thiên Địa Chuyển Sát");
-            if ([10, 11, 12].includes(lunarMonth) && dayChiIdx === 0 && [8, 2].includes(dayCanIdx)) badStars.push("Thiên Địa Chuyển Sát");
+            // Bốn mùa chuyển sát (Thiên Địa Chuyển Sát - xét cả Can và Chi)
+            if (lunarMonth <= 3 && (dayCanIdx === 1 || dayCanIdx === 7) && dayChiIdx === 3) {
+                badStars.push("Thiên Địa Chuyển Sát");
+            }
+            if (lunarMonth >= 4 && lunarMonth <= 6 && (dayCanIdx === 2 || dayCanIdx === 4) && dayChiIdx === 6) {
+                badStars.push("Thiên Địa Chuyển Sát");
+            }
+            if (lunarMonth >= 7 && lunarMonth <= 9 && (dayCanIdx === 7 || dayCanIdx === 9) && dayChiIdx === 9) {
+                badStars.push("Thiên Địa Chuyển Sát");
+            }
+            if (lunarMonth >= 10 && (dayCanIdx === 8 || dayCanIdx === 2) && dayChiIdx === 0) {
+                badStars.push("Thiên Địa Chuyển Sát");
+            }
 
-            // Tứ Thời Đại Mộ (Chuẩn cặp Can - Chi duy nhất mỗi mùa)
-            if ([1, 2, 3].includes(lunarMonth) && dayCanIdx === 1 && dayChiIdx === 7) badStars.push("Tứ Thời Đại Mộ");
-            if ([4, 5, 6].includes(lunarMonth) && dayCanIdx === 2 && dayChiIdx === 10) badStars.push("Tứ Thời Đại Mộ");
-            if ([7, 8, 9].includes(lunarMonth) && dayCanIdx === 7 && dayChiIdx === 1) badStars.push("Tứ Thời Đại Mộ");
-            if ([10, 11, 12].includes(lunarMonth) && dayCanIdx === 8 && dayChiIdx === 4) badStars.push("Tứ Thời Đại Mộ");
+            // Tứ Thời Đại Mộ
+            if (lunarMonth <= 3 && dayCanIdx === 1 && dayChiIdx === 7) badStars.push("Tứ Thời Đại Mộ");
+            if (lunarMonth >= 4 && lunarMonth <= 6 && dayCanIdx === 2 && dayChiIdx === 10) badStars.push("Tứ Thời Đại Mộ");
+            if (lunarMonth >= 7 && lunarMonth <= 9 && dayCanIdx === 7 && dayChiIdx === 1) badStars.push("Tứ Thời Đại Mộ");
+            if (lunarMonth >= 10 && dayCanIdx === 8 && dayChiIdx === 4) badStars.push("Tứ Thời Đại Mộ");
 
-            return {
-                goodStars: [...new Set(goodStars)],
-                badStars: [...new Set(badStars)]
-            };
+            return { goodStars, badStars };
         }
 
-        function getMonthCanChi(lunarMonth, lunarYear) {
-            let yearCanIdx = (lunarYear + 6) % 10;
-            let startCan = ((yearCanIdx % 5) * 2 + 2) % 10;
-            let canIdx = (startCan + lunarMonth - 1) % 10;
-            let chiIdx = (lunarMonth + 1) % 12;
-            return {
-                canIdx,
-                chiIdx,
-                name: `${THIEN_CAN[canIdx]} ${DIA_CHI[chiIdx]}`
-            };
-        }
-
-        function getDayCanChi(jd) {
-            let canIdx = (jd + 9) % 10;
-            let chiIdx = (jd + 1) % 12;
-            return {
-                canIdx,
-                chiIdx,
-                name: `${THIEN_CAN[canIdx]} ${DIA_CHI[chiIdx]}`
-            };
-        }
-
-        const TRUC_NAMES = ["Kiến", "Trừ", "Mãn", "Bình", "Định", "Chấp", "Phá", "Nguy", "Thành", "Thu", "Khai", "Bế"];
-        function getTruc(lunarMonth, dayChiIdx) {
-            let monthChiIdx = (lunarMonth + 1) % 12;
-            let trucIdx = (dayChiIdx - monthChiIdx + 12) % 12;
-            return TRUC_NAMES[trucIdx];
-        }
-
-        const HOANG_DAO_STARS = [
-            { name: "Thanh Long", good: true },
-            { name: "Minh Đường", good: true },
-            { name: "Thiên Hình", good: false },
-            { name: "Chu Tước", good: false },
-            { name: "Kim Quỹ", good: true },
-            { name: "Bảo Quang", good: true },
-            { name: "Bạch Hổ", good: false },
-            { name: "Ngọc Đường", good: true },
-            { name: "Thiên Lao", good: false },
-            { name: "Nguyên Vũ", good: false },
-            { name: "Tư Mệnh", good: true },
-            { name: "Câu Trận", good: false }
-        ];
-
-        function getHoangDaoDay(lunarMonth, dayChiIdx) {
-            let startChi = (((lunarMonth - 1) % 6) * 2) % 12;
-            let offset = (dayChiIdx - startChi + 12) % 12;
-            return HOANG_DAO_STARS[offset];
-        }
-
-        const GIO_HOANG_DAO_MAP = {
-            0: [0, 1, 3, 6, 8, 9],
-            6: [0, 1, 3, 6, 8, 9],
-            1: [2, 3, 5, 8, 10, 11],
-            7: [2, 3, 5, 8, 10, 11],
-            2: [0, 1, 4, 5, 7, 10],
-            8: [0, 1, 4, 5, 7, 10],
-            3: [0, 2, 3, 6, 7, 9],
-            9: [0, 2, 3, 6, 7, 9],
-            4: [2, 4, 5, 8, 9, 11],
-            10: [2, 4, 5, 8, 9, 11],
-            5: [1, 4, 6, 7, 10, 11],
-            11: [1, 4, 6, 7, 10, 11]
+        /**
+         * ============================================================================
+         * 4. CẤU HÌNH ĐẠI SỰ, QUY TẮC PHỦ QUYẾT (VETO RULE) & BẤM CUNG TRÙNG TANG
+         * ============================================================================
+         */
+        const EVENT_CONFIG = {
+            khai_truong: {
+                title: "Khai Trương, Cầu Tài, Mở Cửa Hàng",
+                goodTrucs: ["Trực Mãn", "Trực Thành", "Trực Khai", "Trực Định", "Trực Chấp"],
+                badTrucs: ["Trực Phá", "Trực Nguy", "Trực Bế", "Trực Kiến"],
+                priorityGoodStars: [
+                    "Thiên Đức", "Nguyệt Đức", "Thiên Đức Hợp", "Nguyệt Đức Hợp",
+                    "Thiên Tài", "Địa Tài", "Nguyệt Tài", "Lộc Khố", "Thiên Phú",
+                    "Sinh Khí", "Thiên Thành", "Thiên Mã", "Dịch Mã", "Thời Đức",
+                    "Dân Nhật", "Lục Nghi", "Dữ Tương", "Đại Hồng Sa"
+                ]
+            },
+            cuoi_hoi: {
+                title: "Cưới Hỏi (Giá Thú, Ăn Hỏi, Đón Dâu)",
+                goodTrucs: ["Trực Định", "Trực Thành", "Trực Khai", "Trực Mãn", "Trực Bình"],
+                badTrucs: ["Trực Phá", "Trực Nguy", "Trực Bế", "Trực Trừ"],
+                priorityGoodStars: [
+                    "Thiên Hỷ", "Thiên Đức", "Nguyệt Đức", "Thiên Đức Hợp", "Nguyệt Đức Hợp",
+                    "Thiên Thành", "Âm Đức", "Phúc Sinh", "Tam Hợp", "Lục Hợp",
+                    "Mẫu Thương", "Ích Hậu", "Tục Thế", "Vương Nhật", "Bất Tương", "Phổ Hộ"
+                ]
+            },
+            dong_tho: {
+                title: "Động Thổ, Xây Dựng, Sửa Chữa Nhà",
+                goodTrucs: ["Trực Định", "Trực Thành", "Trực Khai", "Trực Mãn", "Trực Kiến"],
+                badTrucs: ["Trực Phá", "Trực Nguy", "Trực Bế", "Trực Thu"],
+                priorityGoodStars: [
+                    "Thiên Đức", "Nguyệt Đức", "Sinh Khí", "Thiên Phú", "Thiên Thành",
+                    "Thiên Phúc", "Phúc Sinh", "Ngũ Phú", "Dương Đức", "Địa Tài", "Lộc Khố"
+                ]
+            },
+            nhap_trach: {
+                title: "Nhập Trạch (Về Nhà Mới)",
+                goodTrucs: ["Trực Thành", "Trực Khai", "Trực Mãn", "Trực Định", "Trực Bình"],
+                badTrucs: ["Trực Phá", "Trực Nguy", "Trực Bế", "Trực Kiến"],
+                priorityGoodStars: [
+                    "Thiên Đức", "Nguyệt Đức", "Thiên Đức Hợp", "Nguyệt Đức Hợp",
+                    "Thiên Thành", "Thiên Phú", "Sinh Khí", "Âm Đức", "Thiên Phúc", "Đại Hồng Sa"
+                ]
+            },
+            xuat_hanh: {
+                title: "Xuất Hành, Đi Xa, Ký Kết",
+                goodTrucs: ["Trực Khai", "Trực Thành", "Trực Mãn", "Trực Định", "Trực Bình"],
+                badTrucs: ["Trực Phá", "Trực Nguy", "Trực Bế", "Trực Thu"],
+                priorityGoodStars: [
+                    "Thiên Mã", "Dịch Mã", "Thiên Đức", "Nguyệt Đức", "Thiên Tài",
+                    "Nguyệt Tài", "Sinh Khí", "Thiên Thành", "Thời Đức", "Dân Nhật", "Lục Nghi"
+                ]
+            },
+            mai_tang: {
+                title: "Mai Táng (Khâm Liệm, Di Quan, Hạ Huyệt)",
+                goodTrucs: ["Trực Trừ", "Trực Nguy", "Trực Chấp", "Trực Bế", "Trực Thành"],
+                badTrucs: ["Trực Kiến", "Trực Phá", "Trực Mãn", "Trực Khai"],
+                priorityGoodStars: [
+                    "Kính Tâm", "Âm Đức", "Phúc Sinh", "Thiên Đức", "Nguyệt Đức",
+                    "Thiên Đức Hợp", "Nguyệt Đức Hợp", "Giải Thần", "Thiên Xá", "Thánh Tâm"
+                ]
+            }
         };
 
-        function getHourCanName(dayCanIdx, hourChiIdx) {
-            let startCan = (dayCanIdx % 5) * 2;
-            let hourCan = (startCan + hourChiIdx) % 10;
-            return `${THIEN_CAN[hourCan]} ${DIA_CHI[hourChiIdx]}`;
-        }
-
-        /**
-         * ============================================================================
-         * 4. QUAN HỆ ĐỊA CHI (XUNG, HẠI, HÌNH, TAM HỢP, LỤC HỢP) & HẠN TUỔI
-         * ============================================================================
-         */
-        function isLucXung(chi1, chi2) {
-            return (chi1 + 6) % 12 === chi2;
-        }
-
-        const LUC_HAI_PAIRS = { 0: 7, 7: 0, 1: 6, 6: 1, 2: 5, 5: 2, 3: 4, 4: 3, 8: 11, 11: 8, 9: 10, 10: 9 };
-        function isLucHai(chi1, chi2) {
-            return LUC_HAI_PAIRS[chi1] === chi2;
-        }
-
-        const LUC_HOP_PAIRS = { 0: 1, 1: 0, 2: 11, 11: 2, 3: 10, 10: 3, 4: 9, 9: 4, 5: 8, 8: 5, 6: 7, 7: 6 };
-        function isLucHop(chi1, chi2) {
-            return LUC_HOP_PAIRS[chi1] === chi2;
-        }
-
-        function isTamHop(chi1, chi2) {
-            return chi1 !== chi2 && ((chi1 - chi2 + 12) % 4 === 0);
-        }
-
-        function isCanKhac(can1, can2) {
-            let g1 = Math.floor(can1 / 2);
-            let g2 = Math.floor(can2 / 2);
-            return ((g1 + 2) % 5 === g2) || ((g2 + 2) % 5 === g1);
-        }
-
-        function isCanHop(can1, can2) {
-            return (can1 + 5) % 10 === can2;
-        }
-
-        function checkDiaChiHinh(chi1, chi2) {
-            if (chi1 === chi2 && [4, 6, 9, 11].includes(chi1)) {
-                return `Tự Hình (${DIA_CHI[chi1]} - ${DIA_CHI[chi2]})`;
-            }
-            if ((chi1 === 0 && chi2 === 3) || (chi1 === 3 && chi2 === 0)) {
-                return "Tương Hình Vô Lễ (Tý - Mão)";
-            }
-            const voAn = [2, 5, 8];
-            if (chi1 !== chi2 && voAn.includes(chi1) && voAn.includes(chi2)) {
-                return `Tam Hình Vô Ân (${DIA_CHI[chi1]} - ${DIA_CHI[chi2]})`;
-            }
-            const triThe = [1, 7, 10];
-            if (chi1 !== chi2 && triThe.includes(chi1) && triThe.includes(chi2)) {
-                return `Tam Hình Trì Thế (${DIA_CHI[chi1]} - ${DIA_CHI[chi2]})`;
-            }
-            return null;
-        }
-
-        function checkTamTai(birthChi, targetChi) {
-            if ([8, 0, 4].includes(birthChi) && [2, 3, 4].includes(targetChi)) return true;
-            if ([2, 6, 10].includes(birthChi) && [8, 9, 10].includes(targetChi)) return true;
-            if ([5, 9, 1].includes(birthChi) && [11, 0, 1].includes(targetChi)) return true;
-            if ([11, 3, 7].includes(birthChi) && [5, 6, 7].includes(targetChi)) return true;
-            return false;
-        }
-
-        function checkKimLau(tuoiMu) {
-            let rem = tuoiMu % 9;
-            if (rem === 1) return "Kim Lâu Thân (Hại bản thân)";
-            if (rem === 3) return "Kim Lâu Thê (Hại vợ/chồng)";
-            if (rem === 6) return "Kim Lâu Tử (Hại con cái)";
-            if (rem === 8) return "Kim Lâu Súc (Hại gia súc/tài sản)";
-            return null;
-        }
-
-        const HOANG_OC_NAMES = [
-            { name: "Nhất Cát (Tốt)", bad: false },
-            { name: "Nhì Nghi (Tốt)", bad: false },
-            { name: "Tam Địa Sát (Xấu)", bad: true },
-            { name: "Tứ Tấn Tài (Tốt)", bad: false },
-            { name: "Ngũ Thọ Tử (Xấu)", bad: true },
-            { name: "Lục Hoang Ốc (Xấu)", bad: true }
-        ];
-        function checkHoangOc(tuoiMu) {
-            let chuc = Math.floor(tuoiMu / 10);
-            let le = tuoiMu % 10;
-            let idx = (chuc - 1 + le) % 6;
-            if (idx < 0) idx += 6;
-            return HOANG_OC_NAMES[idx];
-        }
-
-        /**
-         * ============================================================================
-         * 5. THUẬT TOÁN TÍNH TRÙNG TANG / NHẬP MỘ / THIÊN DI (THỌ MAI GIA LỄ)
-         * ============================================================================
-         */
-        function calculateTrungTang(tuoiMu, lunarMonth, lunarDay, hourChiIdx, gender) {
-            let dir = (gender === "Nam") ? 1 : -1;
-            let startPos = (gender === "Nam") ? 2 : 8;
-
-            let chuc = Math.floor(tuoiMu / 10);
-            let le = tuoiMu % 10;
-            let gioSo = hourChiIdx + 1;
-
-            let posChuc = (startPos + dir * (chuc > 0 ? chuc - 1 : 0) + 120) % 12;
-            let posLe = (le > 0) ? (posChuc + dir * (le - 1) + 120) % 12 : posChuc;
-            let posThang = (posLe + dir * (lunarMonth - 1) + 120) % 12;
-            let posNgay = (posThang + dir * (lunarDay - 1) + 120) % 12;
-            let posGio = (posNgay + dir * (gioSo - 1) + 120) % 12;
-
-            const evalCung = (chiIdx) => {
-                if ([4, 10, 1, 7].includes(chiIdx)) {
-                    return { type: "Nhập Mộ", status: "good", desc: "Rất tốt (Người mất được yên nghỉ, mồ yên mả đẹp)" };
-                }
-                if ([0, 6, 3, 9].includes(chiIdx)) {
-                    return { type: "Thiên Di", status: "neutral", desc: "Bình hòa (Siêu thoát, không phạm trùng)" };
-                }
-                return { type: "Trùng Tang", status: "bad", desc: "Phạm cung Trùng (Cần chọn ngày giờ đại cát để chế hóa)" };
-            };
-
-            return {
-                cungTuoi: DIA_CHI[posLe],
-                cungThang: DIA_CHI[posThang],
-                cungNgay: DIA_CHI[posNgay],
-                cungGio: DIA_CHI[posGio],
-                resNgay: evalCung(posNgay),
-                resGio: evalCung(posGio)
-            };
-        }
-
-        /**
-         * ============================================================================
-         * 6. QUY TẮC PHỦ QUYẾT (VETO RULE) & LỌC GIỜ HOÀNG ĐẠO THÔNG MINH THEO TUỔI
-         * ============================================================================
-         */
         const VETO_STARS_BY_EVENT = {
             general: [
                 "Sát Chủ Dương", "Thọ Tử", "Tam Nương", "Nguyệt Kỵ", "Dương Công Kỵ Nhật",
                 "Vãng Vong", "Thiên Địa Chuyển Sát", "Thiên Cương", "Hoang Vu",
-                "Thiên Lại", "Băng Tiêu Ngọa Hãm", "Nguyệt Hình"
+                "Thiên Lại", "Thiên Ngục", "Băng Tiêu Ngọa Hãm", "Nguyệt Hình"
             ],
             khai_truong: [
                 "Tiểu Hao", "Đại Hao", "Cửu Không", "Chu Tước Hắc Đạo",
@@ -955,253 +924,284 @@ const PI = Math.PI;
             dong_tho: [
                 "Thổ Phủ", "Thổ Ôn", "Nguyệt Phá", "Địa Phá", "Lỗ Ban Sát",
                 "Lục Bất Thành", "Hỏa Tai", "Nguyệt Hỏa", "Thiên Hỏa", "Đại Sát",
-                "Phủ Đầu Sát", "Lôi Công", "Hà Khôi", "Tử Khí", "Quan Phù",
-                "Tiểu Hồng Sa", "Bạch Hổ"
+                "Phủ Đầu Sát", "Nguyệt Kiến Chuyển Sát", "Thiên Địa Chính Chuyển",
+                "Lôi Công", "Hà Khôi", "Tử Khí", "Quan Phù", "Tiểu Hồng Sa", "Bạch Hổ"
             ],
             nhap_trach: [
-                "Thiên Ôn", "Phi Ma Sát", "Chu Tước Hắc Đạo", "Thiên Tặc",
-                "Dương Thác", "Âm Thác", "Tử Khí", "Tiểu Hồng Sa", "Hỏa Tai", "Nguyệt Hỏa"
+                "Thiên Ôn", "Phi Ma Sát", "Dương Thác", "Âm Thác",
+                "Chu Tước Hắc Đạo", "Thiên Tặc", "Hỏa Tai", "Nguyệt Hỏa", "Hà Khôi", "Bạch Hổ"
             ],
             xuat_hanh: [
-                "Ngũ Quỷ", "Hoàng Sa", "Kiếp Sát", "Địa Tặc", "Lôi Công",
-                "Âm Thác", "Dương Thác", "Xích Khẩu", "Bạch Hổ"
+                "Ngũ Quỷ", "Hoàng Sa", "Kiếp Sát", "Địa Tặc",
+                "Chu Tước Hắc Đạo", "Lôi Công", "Xích Khẩu", "Bạch Hổ"
             ],
             mai_tang: [
                 "Trùng Tang", "Trùng Phục", "Tam Tang", "Ngũ Hư", "Tứ Thời Đại Mộ",
-                "Thổ Cẩm", "Đao Chiêm", "Bạch Hổ", "Huyền Vũ", "Câu Trận", "Sát Chủ Âm"
+                "Thổ Cẩm", "Đao Chiêm", "Quỷ Khốc", "Bạch Hổ", "Huyền Vũ", "Câu Trận", "Sát Chủ Âm"
             ]
         };
 
-        const GIO_SAT_CHU_MAP = {
-            0: 6, 6: 6,
-            1: 5, 7: 5,
-            2: 8, 8: 8,
-            3: 9, 9: 9,
-            4: 11, 10: 11,
-            5: 2, 11: 2
-        };
-
-        function filterSmartHoursForAge(birthCanIdx, birthChiIdx, dayCanIdx, dayChiIdx) {
-            let hdHours = GIO_HOANG_DAO_MAP[dayChiIdx] || [];
-            let satChuHour = GIO_SAT_CHU_MAP[dayChiIdx];
-            let validHours = [];
-
-            hdHours.forEach(hChi => {
-                if (isLucXung(birthChiIdx, hChi)) return;
-                if (isLucHai(birthChiIdx, hChi)) return;
-                if (checkDiaChiHinh(birthChiIdx, hChi)) return;
-                if (hChi === satChuHour) return;
-
-                let startCan = (dayCanIdx % 5) * 2;
-                let hCan = (startCan + hChi) % 10;
-                if (isCanKhac(birthCanIdx, hCan) && isLucXung(birthChiIdx, hChi)) return;
-
-                let tag = "";
-                let priority = 1;
-                if (isCanHop(birthCanIdx, hCan) && (isTamHop(birthChiIdx, hChi) || isLucHop(birthChiIdx, hChi))) {
-                    tag = "Thiên Địa Hợp";
-                    priority = 4;
-                } else if (isTamHop(birthChiIdx, hChi)) {
-                    tag = "Tam Hợp Tuổi";
-                    priority = 3;
-                } else if (isLucHop(birthChiIdx, hChi)) {
-                    tag = "Lục Hợp Tuổi";
-                    priority = 2;
-                }
-
-                validHours.push({
-                    chiIdx: hChi,
-                    canChi: `${THIEN_CAN[hCan]} ${DIA_CHI[hChi]}`,
-                    timeRange: GIO_KHUNG[hChi],
-                    tag,
-                    priority
-                });
-            });
-
-            validHours.sort((a, b) => b.priority - a.priority || a.chiIdx - b.chiIdx);
-            return validHours;
+        // Kiểm tra xung khắc Địa Chi
+        function isLucXung(chi1, chi2) {
+            return Math.abs(chi1 - chi2) === 6;
         }
 
-        function evaluateDayForEvent(eventType, birthCanIdx, birthChiIdx, targetYearCanIdx, targetYearChiIdx, lunarDay, lunarMonth, dayCanIdx, dayChiIdx, jd) {
-            let truc = getTruc(lunarMonth, dayChiIdx);
-            let hd = getHoangDaoDay(lunarMonth, dayChiIdx);
-            let batTu = getNhiThapBatTu(jd);
-            let { goodStars, badStars } = analyzeDayNgocHap(lunarDay, lunarMonth, dayCanIdx, dayChiIdx, targetYearCanIdx, targetYearChiIdx);
+        function isTamHop(chi1, chi2) {
+            let diff = Math.abs(chi1 - chi2);
+            return diff === 4 || diff === 8;
+        }
 
+        const LUC_HOP_MAP = { 0: 1, 1: 0, 2: 11, 11: 2, 3: 10, 10: 3, 4: 9, 9: 4, 5: 8, 8: 5, 6: 7, 7: 6 };
+        function isLucHop(chi1, chi2) {
+            return LUC_HOP_MAP[chi1] === chi2;
+        }
+
+        const LUC_HAI_MAP = { 0: 7, 7: 0, 1: 6, 6: 1, 2: 5, 5: 2, 3: 4, 4: 3, 8: 11, 11: 8, 9: 10, 10: 9 };
+        function isLucHai(chi1, chi2) {
+            return LUC_HAI_MAP[chi1] === chi2;
+        }
+
+        function isTuongHinh(chi1, chi2) {
+            if (chi1 === chi2 && [4, 6, 9, 11].includes(chi1)) return true;
+            if ((chi1 === 0 && chi2 === 3) || (chi1 === 3 && chi2 === 0)) return true;
+            const hinh1 = [2, 5, 8];
+            if (hinh1.includes(chi1) && hinh1.includes(chi2) && chi1 !== chi2) return true;
+            const hinh2 = [1, 10, 7];
+            if (hinh2.includes(chi1) && hinh2.includes(chi2) && chi1 !== chi2) return true;
+            return false;
+        }
+
+        function isCanKhac(can1, can2) {
+            const pair = [can1, can2].sort((a, b) => a - b).join("-");
+            return ["0-4", "1-5", "2-6", "3-7", "4-8", "5-9", "0-6", "1-7", "2-8", "3-9"].includes(pair);
+        }
+
+        /**
+         * Bấm cung Trùng Tang / Nhập Mộ theo Thọ Mai Gia Lễ
+         */
+        function calculateTrungTangThoMai(age, gender, deathLunarMonth, deathLunarDay, deathHourChi) {
+            let startIdx = (gender === "Nam") ? 2 : 8;
+            let stepDir = (gender === "Nam") ? 1 : -1;
+
+            let ageGroup = Math.floor(age / 10);
+            let ageRem = age % 10;
+
+            let pos = startIdx;
+            if (ageGroup > 1) {
+                pos = (pos + stepDir * (ageGroup - 1) + 120) % 12;
+            }
+            if (ageRem > 0) {
+                pos = (pos + stepDir * ageRem + 120) % 12;
+            }
+            if (deathLunarMonth > 1) {
+                pos = (pos + stepDir * (deathLunarMonth - 1) + 120) % 12;
+            }
+            if (deathLunarDay > 1) {
+                pos = (pos + stepDir * (deathLunarDay - 1) + 120) % 12;
+            }
+            let hourSteps = (deathHourChi - 0 + 12) % 12;
+            if (hourSteps > 0) {
+                pos = (pos + stepDir * hourSteps + 120) % 12;
+            }
+
+            let cungName = DIA_CHI[pos];
+            let statusType = "binh_an";
+            let statusTitle = "Bình An / Thiên Di (Tốt)";
+            let advice = "Cung bấm rơi vào cung lành, không phạm Trùng Tang hay Nhập Mộ. Gia đình an tâm lo liệu hậu sự theo nghi lễ thông thường.";
+
+            if ([2, 8, 5, 11].includes(pos)) {
+                statusType = "trung_tang";
+                statusTitle = `Phạm TRÙNG TANG (Cung ${cungName} - Tứ Sinh)`;
+                advice = "Theo Thọ Mai Gia Lễ, giờ mất rơi vào cung Tứ Sinh (Dần, Thân, Tỵ, Hợi) là phạm Trùng Tang. Cần hết sức thận trọng khi chọn ngày giờ Khâm liệm, Di quan và Hạ huyệt (tuyệt đối tránh ngày giờ Trùng Tang, Trùng Phục, Sát Chủ Âm) và nên mời sư thầy làm lễ trấn yểm, gửi linh lên chùa.";
+            } else if ([4, 10, 1, 7].includes(pos)) {
+                statusType = "nhap_mo";
+                statusTitle = `Rơi vào NHẬP MỘ (Cung ${cungName} - Tứ Mộ)`;
+                advice = "Rơi vào cung Tứ Mộ (Thìn, Tuất, Sửu, Mùi) là Nhập Mộ — người mất được yên nghỉ sâu dày, con cháu làm ăn phát đạt, bình an.";
+            }
+
+            return {
+                cungName,
+                statusType,
+                statusTitle,
+                advice
+            };
+        }
+
+        /**
+         * Hàm chấm điểm và lọc ngày tốt xấu cho một ngày Dương lịch cụ thể
+         */
+        function evaluateSingleDate(dd, mm, yy, eventKey, birthCanChi, birthNapAmElem) {
+            let lunar = convertSolar2Lunar(dd, mm, yy, 7);
+            let jd = lunar.jd;
+            let dayCC = getDayCanChi(jd);
+            let dayNapAm = getCanChiNapAmElement(dayCC.canIdx, dayCC.chiIdx);
+            let truc = getTruc(lunar.month, dayCC.chiIdx);
+            let hd = getHoangDaoDay(lunar.month, dayCC.chiIdx);
+            let ntbTu = getNhiThapBatTu(jd);
+            let stars = analyzeDayNgocHap(lunar.day, lunar.month, dayCC.canIdx, dayCC.chiIdx);
+
+            let dateObj = new Date(yy, mm - 1, dd);
+            let dow = THU_TRONG_TUAN[dateObj.getDay()];
+
+            let cfg = EVENT_CONFIG[eventKey];
             let vetoList = [
-                ...VETO_STARS_BY_EVENT.general,
-                ...(VETO_STARS_BY_EVENT[eventType] || [])
+                ...(eventKey === 'mai_tang' ? [] : VETO_STARS_BY_EVENT.general),
+                ...(VETO_STARS_BY_EVENT[eventKey] || [])
             ];
-            let triggeredVetoes = badStars.filter(s => vetoList.includes(s));
 
-            let ageClash = isLucXung(birthChiIdx, dayChiIdx);
-            let canClash = isCanKhac(birthCanIdx, dayCanIdx);
-            let hinhStr = checkDiaChiHinh(birthChiIdx, dayChiIdx);
+            let vetoReasons = [];
 
-            if (ageClash && canClash) {
-                triggeredVetoes.unshift(`Thiên Khắc Địa Xung với tuổi ${THIEN_CAN[birthCanIdx]} ${DIA_CHI[birthChiIdx]}`);
-            } else if (ageClash) {
-                triggeredVetoes.unshift(`Lục Xung tuổi ${DIA_CHI[birthChiIdx]}`);
-            }
-
-            if (hinhStr && ["cuoi_hoi", "dong_tho", "nhap_trach", "mai_tang"].includes(eventType)) {
-                triggeredVetoes.unshift(`Phạm ${hinhStr}`);
-            }
-
-            let validHours = filterSmartHoursForAge(birthCanIdx, birthChiIdx, dayCanIdx, dayChiIdx);
-
-            if (triggeredVetoes.length > 0 || validHours.length === 0) {
-                let vetoReason = "";
-                if (hd.good && triggeredVetoes.length > 0) {
-                    vetoReason = `Dù là ngày ${hd.name} Hoàng Đạo nhưng phạm đại kỵ [${triggeredVetoes.join(", ")}] nên bị phá cách, không nên dùng.`;
-                } else if (triggeredVetoes.length > 0) {
-                    vetoReason = `Phạm đại kỵ [${triggeredVetoes.join(", ")}] đối với việc này.`;
+            if (isLucXung(dayCC.chiIdx, birthCanChi.chiIdx)) {
+                if (isCanKhac(dayCC.canIdx, birthCanChi.canIdx)) {
+                    vetoReasons.push(`Thiên Khắc Địa Xung với tuổi ${birthCanChi.name}`);
                 } else {
-                    vetoReason = `Không tìm thấy khung giờ Hoàng Đạo nào tránh được xung khắc với tuổi ${THIEN_CAN[birthCanIdx]} ${DIA_CHI[birthChiIdx]}.`;
+                    vetoReasons.push(`Ngày ${DIA_CHI[dayCC.chiIdx]} lục xung tuổi ${DIA_CHI[birthCanChi.chiIdx]}`);
                 }
-
-                return {
-                    isGood: false,
-                    tier: "hung",
-                    rating: "Hung / Đại Kỵ",
-                    score: -50,
-                    truc,
-                    hdName: hd.name,
-                    hdGood: hd.good,
-                    batTu,
-                    goodStars,
-                    badStars,
-                    triggeredVetoes,
-                    vetoReason,
-                    highlights: [],
-                    validHours: []
-                };
             }
 
-            let score = hd.good ? 32 : 8;
+            if (isTuongHinh(dayCC.chiIdx, birthCanChi.chiIdx)) {
+                vetoReasons.push(`Ngày ${DIA_CHI[dayCC.chiIdx]} tương hình tuổi ${DIA_CHI[birthCanChi.chiIdx]}`);
+            }
+
+            for (let bStar of stars.badStars) {
+                if (vetoList.includes(bStar)) {
+                    vetoReasons.push(`Phạm sao xấu: ${bStar}`);
+                }
+            }
+
+            if (cfg.badTrucs.includes(truc.name)) {
+                vetoReasons.push(`Kỵ ${truc.name}`);
+            }
+
+            let napAmRel = evaluateNapAmRelation(birthNapAmElem, dayNapAm.element);
+            if (napAmRel.status === "bad") {
+                vetoReasons.push(napAmRel.label);
+            }
+
+            let score = 0;
             let highlights = [];
-            if (hd.good) highlights.push(`Ngày ${hd.name} Hoàng Đạo`);
-            if (batTu.good) {
+
+            if (hd.good) {
+                score += 22;
+                highlights.push(hd.label);
+            } else {
+                score += 4;
+            }
+
+            if (cfg.goodTrucs.includes(truc.name)) {
+                score += 18;
+                highlights.push(`${truc.name} (Tốt cho việc này)`);
+            } else {
+                score += 6;
+            }
+
+            if (ntbTu.good) {
                 score += 8;
-                highlights.push(`Sao ${batTu.name}`);
+                highlights.push(`Sao ${ntbTu.name} (Cát tú)`);
             }
 
-            if (isCanHop(birthCanIdx, dayCanIdx)) {
-                score += 10;
-                highlights.push(`Thiên Can tương hợp (${THIEN_CAN[dayCanIdx]})`);
-            } else if (canClash) {
-                score -= 10;
-            }
-
-            if (isTamHop(birthChiIdx, dayChiIdx)) {
-                score += 24;
-                highlights.push(`Tam hợp tuổi ${DIA_CHI[birthChiIdx]}`);
-            } else if (isLucHop(birthChiIdx, dayChiIdx)) {
-                score += 24;
-                highlights.push(`Lục hợp tuổi ${DIA_CHI[birthChiIdx]}`);
-            }
-
-            if (isLucHai(birthChiIdx, dayChiIdx)) score -= 18;
-            if (hinhStr) score -= 18;
-            if (isLucXung(targetYearChiIdx, dayChiIdx)) score -= 12;
-
-            const birthNapAm = getCanChiNapAmElement(birthCanIdx, birthChiIdx);
-            const dayNapAm = getCanChiNapAmElement(dayCanIdx, dayChiIdx);
-            const napAmRel = evaluateNapAmRelation(birthNapAm.element, dayNapAm.element);
             score += napAmRel.score;
             if (napAmRel.status === "good") {
                 highlights.push(napAmRel.label);
             }
 
-            const preferredTruc = {
-                khai_truong: ["Khai", "Thành", "Mãn", "Định"],
-                cuoi_hoi: ["Thành", "Định", "Khai", "Mãn"],
-                dong_tho: ["Khai", "Kiến", "Thành", "Định"],
-                nhap_trach: ["Thành", "Khai", "Mãn", "Định"],
-                xuat_hanh: ["Khai", "Thành", "Mãn", "Trừ"],
-                mai_tang: ["Trừ", "Phá", "Khai", "Thành", "Mãn"]
-            };
-
-            const preferredStars = {
-                khai_truong: [
-                    "Thiên Tài", "Địa Tài", "Nguyệt Tài", "Lộc Khố", "Thiên Phú", "Thời Đức",
-                    "Lục Nghi", "Dữ Tương", "Dân Nhật", "Thiên Đức", "Nguyệt Đức", "Thiên Đức Hợp",
-                    "Nguyệt Đức Hợp", "Thiên Quý", "Thiên Quan", "Nguyệt Ân", "Cát Khánh",
-                    "U Vi Tinh", "Mãn Đức Tinh", "Tuế Hợp", "Quan Nhật", "Phổ Hộ", "Đại Hồng Sa"
-                ],
-                cuoi_hoi: [
-                    "Thiên Hỷ", "Tam Hợp", "Lục Hợp", "Mẫu Thương", "Ích Hậu", "Tục Thế",
-                    "Vương Nhật", "Bất Tương", "Thiên Đức", "Nguyệt Đức", "Thiên Thành",
-                    "Thiên Đức Hợp", "Nguyệt Đức Hợp", "Tuế Hợp", "Đại Hồng Sa"
-                ],
-                dong_tho: [
-                    "Sinh Khí", "Thiên Phú", "Thiên Thành", "Ngũ Phú", "Dương Đức",
-                    "Nguyệt Không", "Thiên Đức", "Nguyệt Đức", "Thiên Quý", "Cát Khánh", "Đại Hồng Sa"
-                ],
-                nhap_trach: [
-                    "Thiên Phúc", "Sinh Khí", "Thiên Thành", "Ngũ Phú", "Dương Đức",
-                    "Thiên Đức", "Nguyệt Đức", "Thiên Quý", "Nguyệt Ân", "Cát Khánh", "Đại Hồng Sa"
-                ],
-                xuat_hanh: [
-                    "Thiên Mã", "Dịch Mã", "Nguyệt Tài", "Thiên Tài", "Thời Đức", "Lục Nghi",
-                    "Dữ Tương", "Dân Nhật", "Thiên Hỷ", "Thiên Đức", "Nguyệt Đức", "Quan Nhật", "Phổ Hộ"
-                ],
-                mai_tang: [
-                    "Thiên Phú", "Kính Tâm", "Thiên Đức", "Âm Đức", "Phúc Sinh",
-                    "Thiên Xá", "Giải Thần", "Trừ Thần"
-                ]
-            };
-
-            if ((preferredTruc[eventType] || []).includes(truc)) {
-                score += 14;
-                highlights.push(`Trực ${truc}`);
-            } else if (["Phá", "Bế", "Nguy"].includes(truc) && eventType !== "mai_tang") {
-                score -= 18;
+            if (isTamHop(dayCC.chiIdx, birthCanChi.chiIdx)) {
+                score += 24;
+                highlights.push(`Tam Hợp tuổi ${DIA_CHI[birthCanChi.chiIdx]}`);
+            } else if (isLucHop(dayCC.chiIdx, birthCanChi.chiIdx)) {
+                score += 20;
+                highlights.push(`Lục Hợp tuổi ${DIA_CHI[birthCanChi.chiIdx]}`);
+            } else if (isLucHai(dayCC.chiIdx, birthCanChi.chiIdx)) {
+                score -= 14;
             }
 
-            goodStars.forEach(s => {
-                if ((preferredStars[eventType] || []).includes(s)) {
-                    score += 10;
-                    highlights.push(`Cát tinh ${s}`);
+            let matchedPriorityStars = [];
+            for (let gStar of stars.goodStars) {
+                if (cfg.priorityGoodStars.includes(gStar)) {
+                    score += 11;
+                    matchedPriorityStars.push(gStar);
+                } else {
+                    score += 4;
                 }
-            });
+            }
 
-            const hasTopBlessing = goodStars.some(s => ["Thiên Đức", "Nguyệt Đức", "Thiên Đức Hợp", "Nguyệt Đức Hợp", "Thiên Xá"].includes(s));
-            let tier = "binh_hoa";
-            let rating = "Bình Hòa";
+            let otherBadCount = stars.badStars.filter(s => !vetoList.includes(s)).length;
+            score -= otherBadCount * 5;
 
-            if (!hd.good && !hasTopBlessing) {
-                tier = "binh_hoa";
-                rating = "Bình Hòa (Hắc Đạo)";
-            } else if (hd.good && score >= 62) {
-                tier = "dai_cat";
-                rating = "Đại Cát";
-            } else if (score >= 44) {
-                tier = "cat";
-                rating = "Cát (Tốt)";
+            let hdIndices = GIO_HD_BY_DAY_CHI[dayCC.chiIdx];
+            let satChuHours = GIO_SAT_CHU_MAP[dayCC.chiIdx] || [];
+            let goodHours = hdIndices.map(hIdx => {
+                let hCanIdx = ((dayCC.canIdx % 5) * 2 + hIdx) % 10;
+                let hChiIdx = hIdx;
+                let hName = `${THIEN_CAN[hCanIdx]} ${DIA_CHI[hChiIdx]}`;
+                let isClashBirth = isLucXung(hChiIdx, birthCanChi.chiIdx);
+                let isSatChu = satChuHours.includes(hChiIdx);
+                let hNapAm = getCanChiNapAmElement(hCanIdx, hChiIdx);
+                let isNapAmBad = NGU_HANH_KHAC[hNapAm.element] === birthNapAmElem;
+                return {
+                    chiIdx: hIdx,
+                    name: hName,
+                    time: GIO_KHUNG[hIdx],
+                    isClashBirth,
+                    isSatChu,
+                    isNapAmBad
+                };
+            }).filter(h => !h.isClashBirth && !h.isSatChu && !h.isNapAmBad);
+
+            if (goodHours.length === 0) {
+                goodHours = hdIndices.map(hIdx => {
+                    let hCanIdx = ((dayCC.canIdx % 5) * 2 + hIdx) % 10;
+                    return {
+                        chiIdx: hIdx,
+                        name: `${THIEN_CAN[hCanIdx]} ${DIA_CHI[hIdx]}`,
+                        time: GIO_KHUNG[hIdx],
+                        isClashBirth: isLucXung(hIdx, birthCanChi.chiIdx),
+                        isSatChu: satChuHours.includes(hIdx)
+                    };
+                }).filter(h => !h.isClashBirth && !h.isSatChu);
+            }
+
+            const hasTopCuringStar = stars.goodStars.some(s =>
+                ["Thiên Đức", "Nguyệt Đức", "Thiên Đức Hợp", "Nguyệt Đức Hợp", "Thiên Xá"].includes(s)
+            );
+            if (!hd.good && !hasTopCuringStar && vetoReasons.length === 0) {
+                vetoReasons.push(`Ngày Hắc Đạo (${hd.name}) không có Đại Cát Tinh chế hóa`);
+            }
+
+            let isGoodDay = (vetoReasons.length === 0 && score >= 45);
+            let ratingLabel = "Không Nên Dùng";
+            if (isGoodDay) {
+                if (hd.good && score >= 75) ratingLabel = "Đại Cát (Thượng Cát)";
+                else if (hd.good && score >= 58) ratingLabel = "Cát (Rất Tốt)";
+                else ratingLabel = "Thứ Cát (Tốt)";
             }
 
             return {
-                isGood: tier === "dai_cat" || tier === "cat",
-                tier,
-                rating,
+                solarStr: `${String(dd).padStart(2, '0')}/${String(mm).padStart(2, '0')}/${yy}`,
+                dow,
+                lunar,
+                lunarStr: `${String(lunar.day).padStart(2, '0')}/${String(lunar.month).padStart(2, '0')}/${lunar.year}${lunar.leap ? ' (Nhuận)' : ''}`,
+                dayCanChi: dayCC.name,
+                dayNapAm: dayNapAm.full,
+                truc: truc.name,
+                hoangDao: hd.label,
+                isHoangDao: hd.good,
+                nhiThapBatTu: ntbTu,
+                goodStars: stars.goodStars,
+                matchedPriorityStars,
+                badStars: stars.badStars,
+                vetoReasons,
+                highlights,
                 score,
-                truc,
-                hdName: hd.name,
-                hdGood: hd.good,
-                batTu,
-                goodStars,
-                badStars,
-                triggeredVetoes: [],
-                vetoReason: "",
-                highlights: [...new Set(highlights)],
-                validHours
+                isGoodDay,
+                ratingLabel,
+                goodHours
             };
         }
 
         /**
          * ============================================================================
-         * 7. KHỞI TẠO GIAO DIỆN & XỬ LÝ SỰ KIỆN NGƯỜI DÙNG
+         * 5. QUẢN LÝ GIAO DIỆN (UI), TẠO DỮ LIỆU FORM & XỬ LÝ SỰ KIỆN
          * ============================================================================
          */
         let lastGeneratedPlainText = "";
@@ -1209,800 +1209,614 @@ const PI = Math.PI;
         function showToast(message) {
             const container = document.getElementById("toastContainer");
             const toast = document.createElement("div");
-            toast.className = "bg-ink-900 text-gold-100 px-4 py-3 rounded-xl shadow-lg border border-gold-500/50 text-sm font-medium flex items-center gap-2 transition-opacity duration-300";
-            toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-gold-500"></span><span>${message}</span>`;
+            toast.className = "bg-ink-900 text-paper-50 text-xs font-medium px-4 py-3 rounded-xl shadow-lg border border-gold-500/50 transition-opacity duration-300";
+            toast.textContent = message;
             container.appendChild(toast);
             setTimeout(() => {
                 toast.style.opacity = "0";
                 setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            }, 2800);
         }
 
-        function populateSelectOptions() {
-            const birthYearEl = document.getElementById("birthYear");
-            for (let y = 2026; y >= 1920; y--) {
-                let cc = getYearCanChi(y);
-                birthYearEl.innerHTML += `<option value="${y}" ${y === 1985 ? "selected" : ""}>${y} (${cc.name})</option>`;
+        function getSelectedCalType(prefix) {
+            const checked = document.querySelector(`input[name="${prefix}CalType"]:checked`);
+            return checked ? checked.value : "solar";
+        }
+
+        function updateMonthOptions(prefix) {
+            const calType = getSelectedCalType(prefix);
+            const yearSel = document.getElementById(prefix + "Year");
+            const monthSel = document.getElementById(prefix + "Month");
+            const prevVal = monthSel.value || "1";
+            const yearVal = parseInt(yearSel.value, 10) || 2000;
+
+            monthSel.innerHTML = "";
+            if (calType === "solar") {
+                for (let m = 1; m <= 12; m++) {
+                    let daysInM = getSolarMonthDays(m, yearVal);
+                    monthSel.add(new Option(`Tháng ${m} (${daysInM} ngày)`, `${m}_0`));
+                }
+            } else {
+                const leapM = getLeapMonthInLunarYear(yearVal);
+                for (let m = 1; m <= 12; m++) {
+                    let dNorm = getLunarMonthDays(m, yearVal, 0);
+                    let tagNorm = dNorm === 30 ? "Đủ - 30 ngày" : "Thiếu - 29 ngày";
+                    monthSel.add(new Option(`Tháng ${m} ÂL (${tagNorm})`, `${m}_0`));
+                    if (leapM === m) {
+                        let dLeap = getLunarMonthDays(m, yearVal, 1);
+                        let tagLeap = dLeap === 30 ? "Đủ - 30 ngày" : "Thiếu - 29 ngày";
+                        monthSel.add(new Option(`Tháng ${m} Nhuận ÂL (${tagLeap})`, `${m}_1`));
+                    }
+                }
             }
 
-            const deathYearEl = document.getElementById("deathYear");
-            for (let y = 2030; y >= 2020; y--) {
-                let cc = getYearCanChi(y);
-                deathYearEl.innerHTML += `<option value="${y}" ${y === 2026 ? "selected" : ""}>${y} (${cc.name})</option>`;
+            if ([...monthSel.options].some(o => o.value === prevVal)) {
+                monthSel.value = prevVal;
+            } else if ([...monthSel.options].some(o => o.value === `${parseInt(prevVal, 10)}_0`)) {
+                monthSel.value = `${parseInt(prevVal, 10)}_0`;
+            }
+        }
+
+        function updateDayOptions(prefix) {
+            const calType = getSelectedCalType(prefix);
+            const yearVal = parseInt(document.getElementById(prefix + "Year").value, 10) || 2000;
+            const monthRaw = document.getElementById(prefix + "Month").value || "1_0";
+            const [mStr, leapStr] = monthRaw.split("_");
+            const mVal = parseInt(mStr, 10) || 1;
+            const leapVal = parseInt(leapStr, 10) || 0;
+
+            const daySel = document.getElementById(prefix + "Day");
+            const prevDay = parseInt(daySel.value, 10) || 1;
+
+            let maxDays = 31;
+            if (calType === "solar") {
+                maxDays = getSolarMonthDays(mVal, yearVal);
+            } else {
+                maxDays = getLunarMonthDays(mVal, yearVal, leapVal) || 30;
             }
 
-            const targetYearEl = document.getElementById("targetYear");
-            for (let y = 2025; y <= 2030; y++) {
-                let cc = getYearCanChi(y);
-                targetYearEl.innerHTML += `<option value="${y}" ${y === 2026 ? "selected" : ""}>Năm ${y} (${cc.name})</option>`;
+            daySel.innerHTML = "";
+            for (let d = 1; d <= maxDays; d++) {
+                daySel.add(new Option(`Ngày ${d}`, d));
+            }
+            daySel.value = Math.min(prevDay, maxDays);
+        }
+
+        function refreshCalendarInputs(prefix) {
+            updateMonthOptions(prefix);
+            updateDayOptions(prefix);
+        }
+
+        function updateTargetLunarMonths() {
+            const targetYear = parseInt(document.getElementById("targetYear").value, 10) || 2026;
+            const targetMonthSel = document.getElementById("targetLunarMonth");
+            const prevVal = targetMonthSel.value || "all";
+
+            const leapM = getLeapMonthInLunarYear(targetYear);
+            targetMonthSel.innerHTML = "";
+            targetMonthSel.add(new Option("Tất cả 12 tháng trong năm", "all"));
+
+            for (let m = 1; m <= 12; m++) {
+                let dNorm = getLunarMonthDays(m, targetYear, 0);
+                let tagNorm = dNorm === 30 ? "Đủ 30 ngày" : "Thiếu 29 ngày";
+                targetMonthSel.add(new Option(`Tháng ${m} Âm lịch (${tagNorm})`, `${m}_0`));
+
+                if (leapM === m) {
+                    let dLeap = getLunarMonthDays(m, targetYear, 1);
+                    let tagLeap = dLeap === 30 ? "Đủ 30 ngày" : "Thiếu 29 ngày";
+                    targetMonthSel.add(new Option(`Tháng ${m} Nhuận Âm lịch (${tagLeap})`, `${m}_1`));
+                }
             }
 
-            document.querySelectorAll('input[name="birthCalType"]').forEach(r => {
-                r.addEventListener("change", () => refreshCalendarInputs("birth"));
-            });
-            document.querySelectorAll('input[name="deathCalType"]').forEach(r => {
-                r.addEventListener("change", () => refreshCalendarInputs("death"));
-            });
+            if ([...targetMonthSel.options].some(o => o.value === prevVal)) {
+                targetMonthSel.value = prevVal;
+            }
+        }
+
+        function populateSelects() {
+            const currentYear = new Date().getFullYear();
+
+            const birthYearSel = document.getElementById("birthYear");
+            for (let y = currentYear; y >= 1920; y--) {
+                birthYearSel.add(new Option(`Năm ${y}`, y));
+            }
+            birthYearSel.value = 1985;
+
+            const deathYearSel = document.getElementById("deathYear");
+            for (let y = currentYear + 5; y >= 2000; y--) {
+                deathYearSel.add(new Option(`Năm ${y}`, y));
+            }
+            deathYearSel.value = currentYear;
+
+            const targetYearSel = document.getElementById("targetYear");
+            for (let y = currentYear - 1; y <= currentYear + 10; y++) {
+                targetYearSel.add(new Option(`Năm ${y}`, y));
+            }
+            targetYearSel.value = currentYear;
 
             refreshCalendarInputs("birth");
             refreshCalendarInputs("death");
             updateTargetLunarMonths();
         }
 
-        function parseMonthOptionValue(val) {
-            if (!val) return { month: 1, leap: 0 };
-            if (val.endsWith("L")) {
-                return { month: parseInt(val.slice(0, -1), 10), leap: 1 };
-            }
-            return { month: parseInt(val, 10), leap: 0 };
-        }
-
-        function refreshCalendarInputs(prefix) {
-            const calType = document.querySelector(`input[name="${prefix}CalType"]:checked`).value;
-            const yearEl = document.getElementById(`${prefix}Year`);
-            const monthEl = document.getElementById(`${prefix}Month`);
-            const prevVal = monthEl.value || "1";
-            const year = parseInt(yearEl.value, 10);
-
-            monthEl.innerHTML = "";
-            if (calType === "solar") {
-                for (let m = 1; m <= 12; m++) {
-                    monthEl.innerHTML += `<option value="${m}">Tháng ${m}</option>`;
-                }
-            } else {
-                const leapMonth = getLeapMonthInLunarYear(year);
-                for (let m = 1; m <= 12; m++) {
-                    const daysNormal = getLunarMonthDays(m, year, 0);
-                    monthEl.innerHTML += `<option value="${m}">Tháng ${m} ÂL (${daysNormal} ngày - ${daysNormal === 30 ? 'Đủ' : 'Thiếu'})</option>`;
-                    if (leapMonth === m) {
-                        const daysLeap = getLunarMonthDays(m, year, 1);
-                        monthEl.innerHTML += `<option value="${m}L">Tháng ${m} Nhuận ÂL (${daysLeap} ngày - ${daysLeap === 30 ? 'Đủ' : 'Thiếu'})</option>`;
-                    }
-                }
-            }
-
-            if ([...monthEl.options].some(opt => opt.value === prevVal)) {
-                monthEl.value = prevVal;
-            }
-            updateDayOptions(prefix);
-        }
-
-        function updateDayOptions(prefix) {
-            const calType = document.querySelector(`input[name="${prefix}CalType"]:checked`).value;
-            const year = parseInt(document.getElementById(`${prefix}Year`).value, 10);
-            const { month, leap } = parseMonthOptionValue(document.getElementById(`${prefix}Month`).value);
-            const dayEl = document.getElementById(`${prefix}Day`);
-            const prevDay = parseInt(dayEl.value, 10) || 1;
-
-            const maxDays = (calType === "solar")
-                ? getSolarMonthDays(month, year)
-                : getLunarMonthDays(month, year, leap);
-
-            dayEl.innerHTML = "";
-            for (let d = 1; d <= maxDays; d++) {
-                dayEl.innerHTML += `<option value="${d}">Ngày ${d}</option>`;
-            }
-            dayEl.value = String(Math.min(prevDay, maxDays));
-        }
-
-        function updateTargetLunarMonths() {
-            const targetYear = parseInt(document.getElementById("targetYear").value, 10);
-            const selectEl = document.getElementById("targetLunarMonth");
-            const prevVal = selectEl.value || "11";
-            const leapMonth = getLeapMonthInLunarYear(targetYear);
-            const monthNames = [
-                "", "Tháng Giêng", "Tháng Hai", "Tháng Ba", "Tháng Tư", "Tháng Năm", "Tháng Sáu",
-                "Tháng Bảy", "Tháng Tám", "Tháng Chín", "Tháng Mười", "Tháng Một", "Tháng Chạp"
-            ];
-
-            selectEl.innerHTML = `<option value="0">Tất cả các tháng năm ${targetYear} (Gợi ý tốt nhất)</option>`;
-            for (let m = 1; m <= 12; m++) {
-                const daysNormal = getLunarMonthDays(m, targetYear, 0);
-                selectEl.innerHTML += `<option value="${m}">${monthNames[m]} (T${m} ÂL • ${daysNormal} ngày - ${daysNormal === 30 ? 'Đủ' : 'Thiếu'})</option>`;
-                if (leapMonth === m) {
-                    const daysLeap = getLunarMonthDays(m, targetYear, 1);
-                    selectEl.innerHTML += `<option value="${m}L">${monthNames[m]} Nhuận (T${m} Nhuận ÂL • ${daysLeap} ngày - ${daysLeap === 30 ? 'Đủ' : 'Thiếu'})</option>`;
-                }
-            }
-
-            if ([...selectEl.options].some(opt => opt.value === prevVal)) {
-                selectEl.value = prevVal;
-            }
-        }
-
         function toggleEventMode() {
-            const eventType = document.getElementById("eventType").value;
-            const standardBox = document.getElementById("standardTargetBox");
-            const maiTangBox = document.getElementById("maiTangTargetBox");
+            const ev = document.getElementById("eventType").value;
+            const stdBox = document.getElementById("standardTargetBox");
+            const mtBox = document.getElementById("maiTangTargetBox");
 
-            if (eventType === "mai_tang") {
-                standardBox.classList.add("hidden");
-                maiTangBox.classList.remove("hidden");
+            if (ev === "mai_tang") {
+                stdBox.classList.add("hidden");
+                mtBox.classList.remove("hidden");
             } else {
-                standardBox.classList.remove("hidden");
-                maiTangBox.classList.add("hidden");
+                stdBox.classList.remove("hidden");
+                mtBox.classList.add("hidden");
             }
         }
 
-        function loadSample(sampleNum) {
-            if (sampleNum === 1) {
+        function loadSample(type) {
+            if (type === 1) {
                 document.getElementById("fullName").value = "Trần Minh Quân";
                 document.getElementById("gender").value = "Nam";
                 document.querySelector('input[name="birthCalType"][value="solar"]').checked = true;
-                document.getElementById("birthYear").value = "1985";
+                document.getElementById("birthYear").value = 1985;
                 refreshCalendarInputs("birth");
-                document.getElementById("birthMonth").value = "8";
+                document.getElementById("birthMonth").value = "8_0";
                 updateDayOptions("birth");
-                document.getElementById("birthDay").value = "15";
+                document.getElementById("birthDay").value = 15;
 
                 document.getElementById("eventType").value = "khai_truong";
-                document.getElementById("targetYear").value = "2026";
-                updateTargetLunarMonths();
-                document.getElementById("targetLunarMonth").value = "11";
                 toggleEventMode();
-                showToast("Đã nạp Mẫu 1: Tuổi Ất Sửu 1985 tra Khai trương năm 2026");
-            } else {
+                document.getElementById("targetYear").value = 2026;
+                updateTargetLunarMonths();
+                document.getElementById("targetLunarMonth").value = "3_0";
+                showToast("Đã nạp Mẫu 1: Nam sinh 15/08/1985 xem ngày Khai trương");
+            } else if (type === 2) {
                 document.getElementById("fullName").value = "Cụ Nguyễn Văn Thành";
                 document.getElementById("gender").value = "Nam";
                 document.querySelector('input[name="birthCalType"][value="lunar"]').checked = true;
-                document.getElementById("birthYear").value = "1932";
+                document.getElementById("birthYear").value = 1932;
                 refreshCalendarInputs("birth");
-                document.getElementById("birthMonth").value = "5";
+                document.getElementById("birthMonth").value = "4_0";
                 updateDayOptions("birth");
-                document.getElementById("birthDay").value = "10";
+                document.getElementById("birthDay").value = 10;
 
                 document.getElementById("eventType").value = "mai_tang";
-                document.querySelector('input[name="deathCalType"][value="solar"]').checked = true;
-                document.getElementById("deathYear").value = "2026";
-                refreshCalendarInputs("death");
-                document.getElementById("deathMonth").value = "12";
-                updateDayOptions("death");
-                document.getElementById("deathDay").value = "13";
-                document.getElementById("deathHourChi").value = "5";
                 toggleEventMode();
-                showToast("Đã nạp Mẫu 2: Cụ sinh năm 1932 mất năm 2026 tra Mai táng");
+                document.querySelector('input[name="deathCalType"][value="solar"]').checked = true;
+                document.getElementById("deathYear").value = 2026;
+                refreshCalendarInputs("death");
+                document.getElementById("deathMonth").value = "5_0";
+                updateDayOptions("death");
+                document.getElementById("deathDay").value = 18;
+                document.getElementById("deathHourChi").value = "5";
+                showToast("Đã nạp Mẫu 2: Cụ sinh 1932, mất 18/05/2026 xem Mai táng & Trùng tang");
             }
             document.getElementById("trachCatForm").dispatchEvent(new Event("submit"));
         }
 
-        function handleLookup(event) {
-            event.preventDefault();
+        function handleLookup(e) {
+            e.preventDefault();
+
             const fullName = document.getElementById("fullName").value.trim() || "Gia Chủ";
             const gender = document.getElementById("gender").value;
-            const birthCalType = document.querySelector('input[name="birthCalType"]:checked').value;
+            const birthCalType = getSelectedCalType("birth");
             const bDay = parseInt(document.getElementById("birthDay").value, 10);
-            const { month: bMonth, leap: bLeap } = parseMonthOptionValue(document.getElementById("birthMonth").value);
+            const [bMonthStr, bLeapStr] = (document.getElementById("birthMonth").value || "1_0").split("_");
+            const bMonth = parseInt(bMonthStr, 10);
+            const bLeap = parseInt(bLeapStr, 10) || 0;
             const bYear = parseInt(document.getElementById("birthYear").value, 10);
-            const eventType = document.getElementById("eventType").value;
 
             let birthSolar, birthLunar;
             if (birthCalType === "solar") {
                 birthSolar = [bDay, bMonth, bYear];
-                birthLunar = convertSolar2Lunar(bDay, bMonth, bYear);
+                birthLunar = convertSolar2Lunar(bDay, bMonth, bYear, 7);
             } else {
-                const maxLunarDays = getLunarMonthDays(bMonth, bYear, bLeap);
-                if (bDay > maxLunarDays) {
-                    showToast(`Tháng ${bMonth}${bLeap ? ' Nhuận' : ''} ÂL năm ${bYear} là tháng thiếu (chỉ có ${maxLunarDays} ngày)!`);
-                    return;
-                }
                 birthLunar = { day: bDay, month: bMonth, year: bYear, leap: bLeap };
-                birthSolar = convertLunar2Solar(bDay, bMonth, bYear, bLeap);
+                birthSolar = convertLunar2Solar(bDay, bMonth, bYear, bLeap, 7);
                 if (birthSolar[0] === 0) {
-                    showToast("Ngày sinh Âm lịch không tồn tại, vui lòng chọn lại!");
+                    showToast("Ngày Âm lịch không tồn tại trong năm này, vui lòng kiểm tra lại!");
                     return;
                 }
             }
 
-            const birthYearCC = getYearCanChi(birthLunar.year);
-            const resultSection = document.getElementById("resultSection");
-            resultSection.classList.remove("hidden");
+            const birthCanChi = getYearCanChi(birthLunar.year);
+            const birthNapAmElem = getCanChiNapAmElement(birthCanChi.canIdx, birthCanChi.chiIdx).element;
+            const eventType = document.getElementById("eventType").value;
 
             if (eventType === "mai_tang") {
-                renderMaiTangResult(fullName, gender, birthSolar, birthLunar, birthYearCC);
+                renderMaiTangReport(fullName, gender, birthSolar, birthLunar, birthCanChi, birthNapAmElem);
             } else {
-                renderStandardEventResult(fullName, gender, birthSolar, birthLunar, birthYearCC, eventType);
+                renderStandardEventReport(fullName, gender, birthSolar, birthLunar, birthCanChi, birthNapAmElem, eventType);
             }
 
-            resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
+            const resSec = document.getElementById("resultSection");
+            resSec.classList.remove("hidden");
+            resSec.scrollIntoView({ behavior: "smooth", block: "start" });
         }
 
-        function filterDayCards(mode) {
-            const cards = document.querySelectorAll(".day-result-card");
-            const btnAll = document.getElementById("btnFilterAll");
-            const btnGood = document.getElementById("btnFilterGood");
-
-            if (btnAll && btnGood) {
-                if (mode === "good") {
-                    btnGood.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-cinnabar-600 text-white transition cursor-pointer";
-                    btnAll.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-ink-700 border border-paper-300 hover:bg-paper-100 transition cursor-pointer";
-                } else {
-                    btnAll.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-cinnabar-600 text-white transition cursor-pointer";
-                    btnGood.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-ink-700 border border-paper-300 hover:bg-paper-100 transition cursor-pointer";
-                }
-            }
-
-            cards.forEach(card => {
-                const isGood = card.getAttribute("data-good") === "true";
-                if (mode === "good" && !isGood) {
-                    card.classList.add("hidden");
-                } else {
-                    card.classList.remove("hidden");
-                }
-            });
-        }
-
-        function renderStandardEventResult(fullName, gender, birthSolar, birthLunar, birthYearCC, eventType) {
+        /**
+         * Hiển thị kết quả cho các Đại sự (Khai trương, Cưới hỏi, Động thổ, Nhập trạch, Xuất hành)
+         */
+        function renderStandardEventReport(fullName, gender, birthSolar, birthLunar, birthCanChi, birthNapAmElem, eventType) {
             const targetYear = parseInt(document.getElementById("targetYear").value, 10);
             const targetMonthRaw = document.getElementById("targetLunarMonth").value;
+            const cfg = EVENT_CONFIG[eventType];
             const targetYearCC = getYearCanChi(targetYear);
-            const tuoiMu = targetYear - birthLunar.year + 1;
-            const leapMonthInTargetYear = getLeapMonthInLunarYear(targetYear);
 
-            const eventLabels = {
-                khai_truong: "Khai Trương, Cầu Tài, Mở Cửa Hàng",
-                cuoi_hoi: "Cưới Hỏi (Giá Thú, Ăn Hỏi, Đón Dâu)",
-                dong_tho: "Động Thổ, Xây Dựng, Sửa Chữa Nhà",
-                nhap_trach: "Nhập Trạch (Về Nhà Mới)",
-                xuat_hanh: "Xuất Hành, Đi Xa, Ký Kết"
-            };
+            let candidateDays = [];
+            let scanScopeLabel = "";
 
-            const isTamTai = checkTamTai(birthYearCC.chiIdx, targetYearCC.chiIdx);
-            const kimLau = checkKimLau(tuoiMu);
-            const hoangOc = checkHoangOc(tuoiMu);
-            const isYearXung = isLucXung(birthYearCC.chiIdx, targetYearCC.chiIdx);
-            const isYearHai = isLucHai(birthYearCC.chiIdx, targetYearCC.chiIdx);
-
-            let yearAdvice = [];
-            if (isYearXung) yearAdvice.push(`Phạm Xung Thái Tuế (${birthYearCC.name} xung ${targetYearCC.name})`);
-            if (isYearHai) yearAdvice.push(`Phạm Lục Hại (${DIA_CHI[birthYearCC.chiIdx]} hại ${DIA_CHI[targetYearCC.chiIdx]})`);
-            if (isTamTai) yearAdvice.push("Phạm hạn Tam Tai");
-            if ((eventType === "cuoi_hoi" || eventType === "dong_tho") && kimLau) yearAdvice.push(`Phạm ${kimLau}`);
-            if (eventType === "dong_tho" && hoangOc.bad) yearAdvice.push(`Phạm Hoang Ốc: ${hoangOc.name}`);
-
-            let goodMonths = [];
-            for (let m = 1; m <= 12; m++) {
-                let mCC = getMonthCanChi(m, targetYear);
-                if (!isLucXung(birthYearCC.chiIdx, mCC.chiIdx)) {
-                    let tag = "";
-                    if (isTamHop(birthYearCC.chiIdx, mCC.chiIdx)) tag = "Tam Hợp tuổi";
-                    else if (isLucHop(birthYearCC.chiIdx, mCC.chiIdx)) tag = "Lục Hợp tuổi";
-                    if (tag) {
-                        const leapSuffix = (leapMonthInTargetYear === m) ? " + Tháng Nhuận" : "";
-                        goodMonths.push(`Tháng ${m}${leapSuffix} ÂL (${mCC.name} - ${tag})`);
-                    }
-                }
-            }
-
-            let monthListToScan = [];
-            if (targetMonthRaw === "0") {
-                for (let m = 1; m <= 12; m++) {
-                    monthListToScan.push({ month: m, leap: 0 });
-                    if (leapMonthInTargetYear === m) {
-                        monthListToScan.push({ month: m, leap: 1 });
+            if (targetMonthRaw === "all") {
+                scanScopeLabel = `Tất cả 12 tháng Âm lịch năm ${targetYear} (${targetYearCC.name})`;
+                let startJd = jdFromDate(1, 1, targetYear);
+                let endJd = jdFromDate(31, 12, targetYear);
+                for (let jd = startJd; jd <= endJd; jd++) {
+                    let [d, m, y] = jdToDate(jd);
+                    let l = convertSolar2Lunar(d, m, y, 7);
+                    if (l.year === targetYear) {
+                        candidateDays.push(evaluateSingleDate(d, m, y, eventType, birthCanChi, birthNapAmElem));
                     }
                 }
             } else {
-                monthListToScan.push(parseMonthOptionValue(targetMonthRaw));
+                const [tMonthStr, tLeapStr] = targetMonthRaw.split("_");
+                const tMonth = parseInt(tMonthStr, 10);
+                const tLeap = parseInt(tLeapStr, 10) || 0;
+                const monthTotalDays = getLunarMonthDays(tMonth, targetYear, tLeap);
+                const monthTypeLabel = monthTotalDays === 30 ? "tháng Đủ - 30 ngày" : "tháng Thiếu - 29 ngày";
+                scanScopeLabel = `Tháng ${tMonth}${tLeap ? ' Nhuận' : ''} Âm lịch (${monthTypeLabel}) năm ${targetYear} (${targetYearCC.name})`;
+                for (let ld = 1; ld <= monthTotalDays; ld++) {
+                    let [sd, sm, sy] = convertLunar2Solar(ld, tMonth, targetYear, tLeap, 7);
+                    if (sd > 0) {
+                        candidateDays.push(evaluateSingleDate(sd, sm, sy, eventType, birthCanChi, birthNapAmElem));
+                    }
+                }
             }
 
-            let allScannedDays = [];
-            let selectedMonthInfoText = "";
-
-            monthListToScan.forEach(({ month: m, leap }) => {
-                const daysInLunarMonth = getLunarMonthDays(m, targetYear, leap);
-                if (targetMonthRaw !== "0") {
-                    selectedMonthInfoText = `Tháng ${m}${leap ? ' Nhuận' : ''} Âm Lịch (${targetYear}) — Tháng ${daysInLunarMonth === 30 ? 'Đủ (30 ngày)' : 'Thiếu (29 ngày)'}`;
-                }
-
-                for (let d = 1; d <= daysInLunarMonth; d++) {
-                    let sDate = convertLunar2Solar(d, m, targetYear, leap);
-                    if (sDate[0] === 0) continue;
-                    let jd = jdFromDate(sDate[0], sDate[1], sDate[2]);
-                    let dCC = getDayCanChi(jd);
-                    let evalRes = evaluateDayForEvent(
-                        eventType,
-                        birthYearCC.canIdx,
-                        birthYearCC.chiIdx,
-                        targetYearCC.canIdx,
-                        targetYearCC.chiIdx,
-                        d,
-                        m,
-                        dCC.canIdx,
-                        dCC.chiIdx,
-                        jd
-                    );
-                    let jsDate = new Date(sDate[2], sDate[1] - 1, sDate[0]);
-
-                    allScannedDays.push({
-                        lunarDay: d,
-                        lunarMonth: m,
-                        lunarLeap: leap,
-                        lunarMonthLabel: `${m}${leap ? ' Nhuận' : ''}`,
-                        solarStr: `${String(sDate[0]).padStart(2, '0')}/${String(sDate[1]).padStart(2, '0')}/${sDate[2]}`,
-                        weekday: THU_TRONG_TUAN[jsDate.getDay()],
-                        dayCanChi: dCC.name,
-                        ...evalRes
-                    });
-                }
-            });
-
-            let displayDays = allScannedDays;
-            if (targetMonthRaw === "0") {
-                displayDays = allScannedDays
-                    .filter(d => d.isGood)
-                    .sort((a, b) => b.score - a.score)
-                    .slice(0, 20);
+            let goodDays = candidateDays.filter(d => d.isGoodDay);
+            if (targetMonthRaw === "all") {
+                goodDays.sort((a, b) => b.score - a.score);
             }
-
-            const goodCount = displayDays.filter(d => d.isGood).length;
-            const birthLunarLeapText = birthLunar.leap ? " Nhuận" : "";
 
             let plainLines = [
                 `PHIẾU TRA CỨU TRẠCH CÁT - NGỌC HẠP THÔNG THƯ (115 THẦN SÁT)`,
-                `Họ tên: ${fullName} (${gender})`,
-                `Ngày sinh: ${birthSolar[0]}/${birthSolar[1]}/${birthSolar[2]} DL (${birthLunar.day}/${birthLunar.month}${birthLunarLeapText}/${birthLunar.year} ÂL)`,
-                `Tuổi Can Chi: ${birthYearCC.name} - Mệnh: ${birthYearCC.napAm}`,
-                `Đại sự: ${eventLabels[eventType]} - Năm ${targetYear} (${targetYearCC.name}${leapMonthInTargetYear ? ` - Nhuận tháng ${leapMonthInTargetYear}` : ''} - ${tuoiMu} tuổi mụ)`,
-                `Các tháng vượng nhất năm ${targetYear}: ${goodMonths.join(", ") || "Các tháng bình hòa"}`,
-                `----------------------------------------`
+                `Gia chủ: ${fullName} (${gender})`,
+                `Ngày sinh Dương lịch: ${String(birthSolar[0]).padStart(2,'0')}/${String(birthSolar[1]).padStart(2,'0')}/${birthSolar[2]}`,
+                `Ngày sinh Âm lịch: ${String(birthLunar.day).padStart(2,'0')}/${String(birthLunar.month).padStart(2,'0')}/${birthLunar.year} - Tuổi ${birthCanChi.name} (${birthCanChi.napAm})`,
+                `Đại sự: ${cfg.title}`,
+                `Phạm vi tra cứu: ${scanScopeLabel}`,
+                `------------------------------------------------------------`
             ];
-            displayDays.filter(d => d.isGood).forEach(item => {
-                let hrs = item.validHours.map(h => `${h.canChi} (${h.timeRange})`).join("; ");
-                plainLines.push(`• Ngày ${item.lunarDay}/${item.lunarMonthLabel} ÂL (${item.solarStr} DL - ${item.weekday}) - Ngày ${item.dayCanChi} [${item.rating}]: Giờ tốt: ${hrs}`);
-            });
-            lastGeneratedPlainText = plainLines.join("\n");
 
-            const getBadgeStyle = (tier) => {
-                if (tier === "dai_cat") return "bg-cinnabar-600 text-white";
-                if (tier === "cat") return "bg-emerald-700 text-white";
-                if (tier === "binh_hoa") return "bg-amber-600 text-white";
-                return "bg-stone-600 text-white";
-            };
-
-            const container = document.getElementById("resultContent");
-            container.innerHTML = `
-                <!-- 1. Card Bản Mệnh & Đánh Giá Năm -->
-                <div class="bg-paper-50 rounded-2xl eastern-border p-6 space-y-5">
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-paper-300 pb-4">
-                        <div>
-                            <span class="inline-block px-2.5 py-0.5 rounded-md bg-cinnabar-600/10 text-cinnabar-700 text-xs font-bold uppercase tracking-wider mb-1">
-                                ${eventLabels[eventType]}
-                            </span>
-                            <h3 class="font-serif text-2xl font-bold text-ink-900">${fullName} <span class="text-base font-normal text-ink-500">(${gender})</span></h3>
-                        </div>
-                        <div class="text-left md:text-right">
-                            <div class="text-sm font-bold text-cinnabar-700">Tuổi ${birthYearCC.name} (${tuoiMu} tuổi âm năm ${targetYear})</div>
-                            <div class="text-xs text-ink-700 font-medium">${birthYearCC.napAm}</div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-                        <div class="p-3.5 rounded-xl bg-paper-100 border border-paper-200">
-                            <div class="text-xs text-ink-500">Ngày sinh Dương lịch</div>
-                            <div class="font-bold text-ink-900 mt-0.5">${String(birthSolar[0]).padStart(2,'0')}/${String(birthSolar[1]).padStart(2,'0')}/${birthSolar[2]}</div>
-                        </div>
-                        <div class="p-3.5 rounded-xl bg-paper-100 border border-paper-200">
-                            <div class="text-xs text-ink-500">Ngày sinh Âm lịch</div>
-                            <div class="font-bold text-ink-900 mt-0.5">${birthLunar.day}/${birthLunar.month}${birthLunarLeapText}/${birthLunar.year} (${birthYearCC.name})</div>
-                        </div>
-                        <div class="p-3.5 rounded-xl bg-paper-100 border border-paper-200">
-                            <div class="text-xs text-ink-500">Năm dự kiến tiến hành</div>
-                            <div class="font-bold text-ink-900 mt-0.5">Năm ${targetYear} (${targetYearCC.name}${leapMonthInTargetYear ? ` • Nhuận T${leapMonthInTargetYear}` : ''})</div>
-                        </div>
-                        <div class="p-3.5 rounded-xl bg-paper-100 border border-paper-200">
-                            <div class="text-xs text-ink-500">Tháng đại lợi trong năm</div>
-                            <div class="font-bold text-cinnabar-700 mt-0.5">${goodMonths.length > 0 ? goodMonths.join(", ") : "Các tháng bình hòa"}</div>
-                        </div>
-                    </div>
-
-                    <div class="p-4 rounded-xl ${yearAdvice.length > 0 ? 'bg-amber-50 border border-amber-300' : 'bg-emerald-50 border border-emerald-300'}">
-                        <div class="text-sm font-bold ${yearAdvice.length > 0 ? 'text-amber-900' : 'text-emerald-900'}">
-                            Luận giải tuổi ${birthYearCC.name} trong năm ${targetYear} (${targetYearCC.name}):
-                        </div>
-                        <p class="text-xs sm:text-sm mt-1 ${yearAdvice.length > 0 ? 'text-amber-800' : 'text-emerald-800'}">
-                            ${yearAdvice.length > 0 
-                                ? `Lưu ý: Tuổi của gia chủ gặp <strong>${yearAdvice.join("; ")}</strong>. Việc đại sự vẫn tiến hành được nhưng cần chọn đúng ngày <strong>Đại Cát / Cát</strong> và giờ Hoàng Đạo hợp tuổi dưới đây để hóa giải sát khí.`
-                                : `Rất thuận lợi: Tuổi của gia chủ không phạm Tam Tai, Kim Lâu hay Xung Thái Tuế trong năm ${targetYear}. Rất vượng để khởi sự đại cát.`}
-                        </p>
-                    </div>
-                </div>
-
-                <!-- 2. Bảng danh sách ngày & quy tắc phủ quyết -->
+            let html = `
+                <!-- Profile & Summary Card -->
                 <div class="bg-paper-50 rounded-2xl eastern-border overflow-hidden">
-                    <div class="px-6 py-4 bg-paper-100 border-b border-paper-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="px-6 py-4 bg-cinnabar-700 text-paper-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
-                            <h3 class="font-serif font-bold text-lg text-ink-900">
-                                ${targetMonthRaw === "0" ? `Top ${goodCount} Ngày Đại Cát & Cát Nhất Năm ${targetYear}${leapMonthInTargetYear ? ` (Gồm tháng ${leapMonthInTargetYear} Nhuận)` : ''}` : `Chi Tiết Ngày Tốt & Xấu ${selectedMonthInfoText}`}
-                            </h3>
-                            <p class="text-xs text-ink-500 mt-0.5">Đối chiếu đầy đủ 115 Cát Tinh &amp; Hung Tinh theo Ngọc Hạp Thông Thư Triều Nguyễn</p>
+                            <span class="text-xs uppercase tracking-wider text-gold-100 font-semibold">Hồ Sơ Bản Mệnh Gia Chủ</span>
+                            <h3 class="font-serif text-xl font-bold mt-0.5">${fullName} (${gender})</h3>
                         </div>
-
-                        ${targetMonthRaw !== "0" ? `
-                            <div class="flex items-center gap-2 no-print">
-                                <button type="button" id="btnFilterGood" onclick="filterDayCards('good')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cinnabar-600 text-white transition cursor-pointer">
-                                    Chỉ xem ngày Tốt (${goodCount})
-                                </button>
-                                <button type="button" id="btnFilterAll" onclick="filterDayCards('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-ink-700 border border-paper-300 hover:bg-paper-100 transition cursor-pointer">
-                                    Xem cả tháng (${displayDays.length} ngày)
-                                </button>
-                            </div>
-                        ` : ''}
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-gold-500 text-ink-900">
+                            Tuổi ${birthCanChi.name}
+                        </span>
                     </div>
 
-                    <div class="divide-y divide-paper-200">
-                        ${displayDays.map(item => {
-                            const badgeStyle = getBadgeStyle(item.tier);
-                            const cardHiddenClass = (!item.isGood && targetMonthRaw !== "0") ? 'hidden bg-paper-100/70' : 'bg-white hover:bg-paper-50/70';
-                            const highlightsHtml = item.highlights.slice(0, 5).map(h => `<span class="px-2 py-0.5 rounded bg-emerald-100/80 text-emerald-900 text-xs font-medium border border-emerald-200">${h}</span>`).join("");
-                            const goodStarsText = item.goodStars.length > 0 ? item.goodStars.join(", ") : "Không có cát tinh đặc biệt";
-                            const badStarsText = item.badStars.length > 0 ? item.badStars.join(", ") : "Không phạm hung tinh trọng yếu";
-                            const detailHtml = item.tier === "hung"
-                                ? `<div class="p-3 rounded-xl bg-red-50 border border-cinnabar-600/30 text-xs text-cinnabar-800 font-medium">
-                                        <strong>Lý do loại trừ (Phủ quyết):</strong> ${item.vetoReason}
-                                   </div>`
-                                : `<div class="bg-paper-50 p-3.5 rounded-xl border border-paper-200">
-                                        <div class="text-xs font-bold text-ink-700 mb-2 flex items-center gap-1.5">
-                                            <span>Giờ Hoàng Đạo đã lọc xung khắc &amp; Sát Chủ cho tuổi ${birthYearCC.name}:</span>
-                                        </div>
-                                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                                            ${item.validHours.map(h => `
-                                                <div class="px-3 py-2 rounded-lg bg-white border border-paper-200 flex items-center justify-between text-xs">
-                                                    <div>
-                                                        <span class="font-bold text-ink-900">Giờ ${h.canChi}</span>
-                                                        <span class="text-ink-500 block sm:inline sm:ml-1">(${h.timeRange})</span>
-                                                    </div>
-                                                    ${h.tag ? `<span class="px-1.5 py-0.5 rounded bg-cinnabar-600/10 text-cinnabar-700 font-bold text-[10px]">${h.tag}</span>` : ''}
-                                                </div>
-                                            `).join("")}
-                                        </div>
-                                   </div>`;
-
-                            return `
-                                <div data-good="${item.isGood}" class="day-result-card p-5 transition space-y-3 ${cardHiddenClass}">
-                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                        <div class="flex items-center gap-3">
-                                            <span class="px-3 py-1 rounded-lg text-xs font-bold shrink-0 ${badgeStyle}">
-                                                ${item.rating}
-                                            </span>
-                                            <div>
-                                                <div class="font-bold text-base text-ink-900">
-                                                    Ngày ${item.lunarDay}/${item.lunarMonthLabel} Âm lịch <span class="text-cinnabar-700">(Ngày ${item.dayCanChi})</span>
-                                                </div>
-                                                <div class="text-xs text-ink-500">
-                                                    Dương lịch: <strong>${item.solarStr}</strong> (${item.weekday}) • Trực <strong>${item.truc}</strong> • Sao <strong>${item.batTu.name}</strong> • ${item.hdName} (${item.hdGood ? 'Hoàng Đạo' : 'Hắc Đạo'})
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="flex flex-wrap gap-1.5">${highlightsHtml}</div>
-                                    </div>
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                                        <div class="px-3 py-2 rounded-lg bg-emerald-50/60 border border-emerald-200/80 text-emerald-900">
-                                            <strong>Cát tinh (${item.goodStars.length}):</strong> ${goodStarsText}
-                                        </div>
-                                        <div class="px-3 py-2 rounded-lg bg-red-50/60 border border-red-200/80 text-cinnabar-800">
-                                            <strong>Hung tinh / Thần sát (${item.badStars.length}):</strong> ${badStarsText}
-                                        </div>
-                                    </div>
-                                    ${detailHtml}
-                                </div>
-                            `;
-                        }).join("")}
+                    <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <div class="p-3.5 rounded-xl bg-white border border-paper-200 space-y-1.5">
+                            <p><span class="text-ink-500">Ngày sinh Dương lịch:</span> <strong class="text-ink-900">${String(birthSolar[0]).padStart(2,'0')}/${String(birthSolar[1]).padStart(2,'0')}/${birthSolar[2]}</strong></p>
+                            <p><span class="text-ink-500">Ngày sinh Âm lịch:</span> <strong class="text-ink-900">${String(birthLunar.day).padStart(2,'0')}/${String(birthLunar.month).padStart(2,'0')}/${birthLunar.year}${birthLunar.leap ? ' (Nhuận)' : ''}</strong></p>
+                            <p><span class="text-ink-500">Ngũ hành Nạp Âm:</span> <strong class="text-cinnabar-700">${birthCanChi.napAm}</strong></p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-white border border-paper-200 space-y-1.5">
+                            <p><span class="text-ink-500">Đại sự tra cứu:</span> <strong class="text-ink-900">${cfg.title}</strong></p>
+                            <p><span class="text-ink-500">Thời gian xét:</span> <strong class="text-ink-900">${scanScopeLabel}</strong></p>
+                            <p><span class="text-ink-500">Kết quả lọc chuẩn:</span> <strong class="text-emerald-700">Tìm thấy ${goodDays.length} ngày Hoàng Đạo / Cát Nhật phù hợp</strong></p>
+                        </div>
                     </div>
                 </div>
             `;
+
+            if (goodDays.length === 0) {
+                plainLines.push("Không tìm thấy ngày Đại Cát hoàn hảo trong phạm vi đã chọn do phạm các hung tinh đại kỵ hoặc xung khắc tuổi.");
+                html += `
+                    <div class="bg-amber-50 border border-amber-300 rounded-2xl p-6 text-center space-y-2">
+                        <h4 class="font-serif font-bold text-lg text-amber-900">Chưa Tìm Thấy Ngày Cát Lành Trọn Vẹn Trong Khoảng Thời Gian Này</h4>
+                        <p class="text-sm text-amber-800 max-w-2xl mx-auto">
+                            Các ngày trong tháng này đều vướng hung tinh đại kỵ với việc <strong>${cfg.title}</strong> (như Sát Chủ, Thọ Tử, Tam Nương, Nguyệt Kỵ, Thổ Phủ, Cô Thần...) hoặc xung khắc trực tiếp với tuổi <strong>${birthCanChi.name}</strong>. Quý gia chủ nên chọn sang tháng Âm lịch kế tiếp hoặc chọn chế độ <em>"Tất cả 12 tháng trong năm"</em>.
+                        </p>
+                    </div>
+                `;
+            } else {
+                const displayDays = targetMonthRaw === "all" ? goodDays.slice(0, 18) : goodDays;
+                html += `
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-serif text-lg font-bold text-ink-900 flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                                Danh Sách Ngày Tốt &amp; Giờ Hoàng Đạo Tuyển Chọn ${targetMonthRaw === "all" ? "(Top 18 ngày đẹp nhất năm)" : ""}
+                            </h3>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4">
+                `;
+
+                displayDays.forEach((d, idx) => {
+                    plainLines.push(
+                        `${idx + 1}. Dương lịch: ${d.solarStr} (${d.dow}) | Âm lịch: ${d.lunarStr} - Ngày ${d.dayCanChi}`,
+                        `   - Đánh giá: ${d.ratingLabel} | ${d.truc} | ${d.hoangDao} | Nhị Thập Bát Tú: ${d.nhiThapBatTu.name}`,
+                        `   - Cát tinh hội tụ: ${d.goodStars.join(", ") || "Không"}`,
+                        `   - Giờ Hoàng Đạo hợp tuổi: ${d.goodHours.map(h => `${h.name} (${h.time})`).join("; ")}`,
+                        ``
+                    );
+
+                    html += `
+                        <div class="bg-white rounded-2xl eastern-border p-5 hover:border-gold-500 transition">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-paper-200">
+                                <div class="flex items-start sm:items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-cinnabar-600 text-white font-serif font-bold flex items-center justify-center shrink-0">
+                                        #${idx + 1}
+                                    </div>
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="font-bold text-base sm:text-lg text-ink-900">Dương lịch: ${d.solarStr}</span>
+                                            <span class="text-xs font-medium px-2 py-0.5 rounded bg-paper-100 text-ink-700">${d.dow}</span>
+                                        </div>
+                                        <p class="text-xs sm:text-sm text-cinnabar-700 font-semibold mt-0.5">
+                                            Âm lịch: ${d.lunarStr} &bull; Ngày ${d.dayCanChi} (${d.dayNapAm})
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                        ${d.ratingLabel}
+                                    </span>
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gold-100 text-gold-600">
+                                        ${d.hoangDao}
+                                    </span>
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-paper-100 text-ink-700">
+                                        ${d.truc}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Details Grid -->
+                            <div class="pt-3.5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+                                <div class="space-y-2">
+                                    <div>
+                                        <span class="font-semibold text-ink-700">Điểm cát lành &amp; Hợp tuổi:</span>
+                                        <div class="flex flex-wrap gap-1.5 mt-1">
+                                            ${d.highlights.map(h => `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-xs font-medium border border-emerald-100">${h}</span>`).join("")}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <span class="font-semibold text-ink-700">Cát tinh Ngọc Hạp (115 Thần Sát):</span>
+                                        <p class="text-ink-900 mt-0.5 leading-relaxed">
+                                            ${d.goodStars.length > 0 ? d.goodStars.join(", ") : "Ngày bình hòa"}
+                                        </p>
+                                    </div>
+                                    ${d.badStars.length > 0 ? `
+                                    <div>
+                                        <span class="font-semibold text-amber-800">Sao xấu nhỏ (Không kỵ việc này):</span>
+                                        <span class="text-amber-700">${d.badStars.join(", ")}</span>
+                                    </div>` : ""}
+                                </div>
+
+                                <div class="p-3 rounded-xl bg-paper-50 border border-paper-200 space-y-1.5">
+                                    <span class="font-bold text-cinnabar-700 text-xs uppercase tracking-wide block">
+                                        Khung Giờ Hoàng Đạo Tốt Nhất (Đã tránh giờ xung tuổi &amp; Sát Chủ):
+                                    </span>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                                        ${d.goodHours.map(h => `
+                                            <div class="px-2.5 py-1.5 rounded-lg bg-white border border-paper-300 flex items-center justify-between text-xs">
+                                                <span class="font-bold text-ink-900">Giờ ${h.name}</span>
+                                                <span class="text-ink-500">${h.time}</span>
+                                            </div>
+                                        `).join("")}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `</div></div>`;
+            }
+
+            lastGeneratedPlainText = plainLines.join("\n");
+            document.getElementById("resultContent").innerHTML = html;
         }
 
-        function renderMaiTangResult(fullName, gender, birthSolar, birthLunar, birthYearCC) {
-            const deathCalType = document.querySelector('input[name="deathCalType"]:checked').value;
+        /**
+         * Hiển thị kết quả chuyên biệt cho việc Mai Táng & Bấm Cung Trùng Tang (Thọ Mai Gia Lễ)
+         */
+        function renderMaiTangReport(fullName, gender, birthSolar, birthLunar, birthCanChi, birthNapAmElem) {
+            const deathCalType = getSelectedCalType("death");
             const dDay = parseInt(document.getElementById("deathDay").value, 10);
-            const { month: dMonth, leap: dLeap } = parseMonthOptionValue(document.getElementById("deathMonth").value);
+            const [dMonthStr, dLeapStr] = (document.getElementById("deathMonth").value || "1_0").split("_");
+            const dMonth = parseInt(dMonthStr, 10);
+            const dLeap = parseInt(dLeapStr, 10) || 0;
             const dYear = parseInt(document.getElementById("deathYear").value, 10);
             const deathHourChi = parseInt(document.getElementById("deathHourChi").value, 10);
 
             let deathSolar, deathLunar;
             if (deathCalType === "solar") {
                 deathSolar = [dDay, dMonth, dYear];
-                deathLunar = convertSolar2Lunar(dDay, dMonth, dYear);
+                deathLunar = convertSolar2Lunar(dDay, dMonth, dYear, 7);
             } else {
-                const maxDeathLunarDays = getLunarMonthDays(dMonth, dYear, dLeap);
-                if (dDay > maxDeathLunarDays) {
-                    showToast(`Tháng ${dMonth}${dLeap ? ' Nhuận' : ''} ÂL năm ${dYear} chỉ có ${maxDeathLunarDays} ngày (tháng thiếu)!`);
-                    return;
-                }
                 deathLunar = { day: dDay, month: dMonth, year: dYear, leap: dLeap };
-                deathSolar = convertLunar2Solar(dDay, dMonth, dYear, dLeap);
+                deathSolar = convertLunar2Solar(dDay, dMonth, dYear, dLeap, 7);
                 if (deathSolar[0] === 0) {
-                    showToast("Ngày Âm lịch mất/lễ không hợp lệ, vui lòng kiểm tra lại!");
+                    showToast("Ngày mất Âm lịch không tồn tại trong năm này!");
                     return;
                 }
             }
 
-            const huongTho = deathLunar.year - birthLunar.year + 1;
-            const deathJD = jdFromDate(deathSolar[0], deathSolar[1], deathSolar[2]);
-            const deathDayCC = getDayCanChi(deathJD);
+            let age = deathLunar.year - birthLunar.year + 1;
+            if (age < 1) age = 1;
 
-            const trungTangInfo = calculateTrungTang(huongTho, deathLunar.month, deathLunar.day, deathHourChi, gender);
+            let trungTangRes = calculateTrungTangThoMai(age, gender, deathLunar.month, deathLunar.day, deathHourChi);
 
-            let dayCandidates = [];
-            for (let offset = 0; offset <= 3; offset++) {
-                let jd = deathJD + offset;
-                let sDate = jdToDate(jd);
-                let lDate = convertSolar2Lunar(sDate[0], sDate[1], sDate[2]);
-                let lYearCC = getYearCanChi(lDate.year);
-                let dCC = getDayCanChi(jd);
-                let truc = getTruc(lDate.month, dCC.chiIdx);
-                let hd = getHoangDaoDay(lDate.month, dCC.chiIdx);
-                let batTu = getNhiThapBatTu(jd);
-                let { goodStars, badStars } = analyzeDayNgocHap(lDate.day, lDate.month, dCC.canIdx, dCC.chiIdx, lYearCC.canIdx, lYearCC.chiIdx);
-
-                let vetoList = [
-                    ...VETO_STARS_BY_EVENT.general,
-                    ...VETO_STARS_BY_EVENT.mai_tang
-                ];
-                let warnings = badStars.filter(s => vetoList.includes(s));
-                let ageClash = isLucXung(birthYearCC.chiIdx, dCC.chiIdx);
-                let canClash = isCanKhac(birthYearCC.canIdx, dCC.canIdx);
-                let hinhStr = checkDiaChiHinh(birthYearCC.chiIdx, dCC.chiIdx);
-
-                if (ageClash && canClash) {
-                    warnings.unshift(`Thiên Khắc Địa Xung tuổi ${birthYearCC.name}`);
-                } else if (ageClash) {
-                    warnings.unshift(`Lục Xung tuổi ${DIA_CHI[birthYearCC.chiIdx]}`);
-                }
-                if (hinhStr) {
-                    warnings.unshift(`Phạm ${hinhStr}`);
-                }
-
-                let validHours = filterSmartHoursForAge(birthYearCC.canIdx, birthYearCC.chiIdx, dCC.canIdx, dCC.chiIdx);
-
-                let khamLiemHours = validHours.slice(0, Math.max(1, Math.ceil(validHours.length / 2)));
-                let haHuyetHours = validHours.slice(Math.max(0, Math.floor(validHours.length / 2)));
-
-                let clashDayChi = DIA_CHI[(dCC.chiIdx + 6) % 12];
-                let clashDeceasedChi = DIA_CHI[(birthYearCC.chiIdx + 6) % 12];
-                let avoidAges = [...new Set([clashDayChi, clashDeceasedChi])].map(c => `Tuổi ${c}`).join(", ");
-
-                let isRecommended = warnings.length === 0 && validHours.length > 0;
-                let vetoExplain = "";
-                if (!isRecommended) {
-                    if (hd.good && warnings.length > 0) {
-                        vetoExplain = `Dù là ngày ${hd.name} Hoàng Đạo nhưng phạm đại kỵ tang lễ [${warnings.join(", ")}] nên bị phá cách, không dùng để an táng.`;
-                    } else if (warnings.length > 0) {
-                        vetoExplain = `Phạm đại kỵ tang lễ [${warnings.join(", ")}].`;
-                    } else {
-                        vetoExplain = `Không có giờ Hoàng Đạo phù hợp tuổi người mất.`;
-                    }
-                }
-
-                dayCandidates.push({
-                    offset,
-                    solarStr: `${String(sDate[0]).padStart(2,'0')}/${String(sDate[1]).padStart(2,'0')}/${sDate[2]}`,
-                    lunarStr: `${lDate.day}/${lDate.month}${lDate.leap ? ' Nhuận' : ''}/${lDate.year}`,
-                    dayCanChi: dCC.name,
-                    truc,
-                    batTu,
-                    hdName: hd.name,
-                    hdGood: hd.good,
-                    goodStars,
-                    badStars,
-                    warnings,
-                    vetoExplain,
-                    isRecommended,
-                    validHours,
-                    khamLiemHours,
-                    haHuyetHours,
-                    avoidAges
-                });
+            let startJd = deathLunar.jd;
+            let funeralDays = [];
+            for (let offset = 0; offset <= 7; offset++) {
+                let jd = startJd + offset;
+                let [sd, sm, sy] = jdToDate(jd);
+                let evalObj = evaluateSingleDate(sd, sm, sy, "mai_tang", birthCanChi, birthNapAmElem);
+                evalObj.offset = offset;
+                funeralDays.push(evalObj);
             }
 
-            const selectedDayReport = dayCandidates[0];
-            const bestDays = dayCandidates.filter(d => d.isRecommended);
-            const deathLunarLeapText = deathLunar.leap ? " Nhuận" : "";
+            let badgeClass = "bg-emerald-50 border-emerald-300 text-emerald-900";
+            let badgeTag = "bg-emerald-600 text-white";
+            if (trungTangRes.statusType === "trung_tang") {
+                badgeClass = "bg-red-50 border-red-300 text-red-900";
+                badgeTag = "bg-cinnabar-600 text-white";
+            } else if (trungTangRes.statusType === "nhap_mo") {
+                badgeClass = "bg-amber-50 border-amber-300 text-amber-900";
+                badgeTag = "bg-gold-600 text-white";
+            }
 
             let plainLines = [
-                `PHIẾU TRA CỨU TANG LỄ & AN TÁNG (THỌ MAI GIA LỄ - NGỌC HẠP THÔNG THƯ 115 THẦN SÁT)`,
-                `Người quá cố: ${fullName} (${gender})`,
-                `Sinh năm: ${birthLunar.year} (${birthYearCC.name} - ${birthYearCC.napAm})`,
-                `Mất/Lễ ngày: ${deathSolar[0]}/${deathSolar[1]}/${deathSolar[2]} DL (${deathLunar.day}/${deathLunar.month}${deathLunarLeapText}/${deathLunar.year} ÂL - Ngày ${deathDayCC.name})`,
-                `Hưởng thọ/dương: ${huongTho} tuổi âm`,
-                `Bấm cung Trùng Tang: Cung Ngày [${trungTangInfo.cungNgay} - ${trungTangInfo.resNgay.type}], Cung Giờ [${trungTangInfo.cungGio} - ${trungTangInfo.resGio.type}]`,
-                `----------------------------------------`
+                `PHIẾU TRA CỨU MAI TÁNG & BẤM CUNG TRÙNG TANG (THỌ MAI GIA LỄ)`,
+                `Người quá cố: ${fullName} (${gender}) - Hưởng thọ/dương: ${age} tuổi`,
+                `Sinh năm: ${birthCanChi.name} (${birthCanChi.napAm})`,
+                `Thời điểm mất: ${String(deathSolar[0]).padStart(2,'0')}/${String(deathSolar[1]).padStart(2,'0')}/${deathSolar[2]} DL (${String(deathLunar.day).padStart(2,'0')}/${String(deathLunar.month).padStart(2,'0')}/${deathLunar.year} ÂL) - Giờ ${DIA_CHI[deathHourChi]}`,
+                `Kết quả bấm cung Thọ Mai Gia Lễ: ${trungTangRes.statusTitle}`,
+                `Lời khuyên: ${trungTangRes.advice}`,
+                `------------------------------------------------------------`,
+                `LỊCH NGÀY GIỜ KHÂM LIỆM, DI QUAN, HẠ HUYỆT (TRONG 7 NGÀY KẾ TIẾP):`
             ];
-            bestDays.forEach(d => {
-                plainLines.push(`• Ngày tốt: ${d.lunarStr} ÂL (${d.solarStr} DL - Ngày ${d.dayCanChi})`);
-                plainLines.push(`  - Giờ Khâm liệm / Nhập quan: ${d.khamLiemHours.map(h => h.canChi + ' (' + h.timeRange + ')').join(', ')}`);
-                plainLines.push(`  - Giờ Di quan / Hạ huyệt: ${d.haHuyetHours.map(h => h.canChi + ' (' + h.timeRange + ')').join(', ')}`);
-                plainLines.push(`  - Tuổi tránh mặt lúc hạ huyệt: ${d.avoidAges}`);
-            });
-            lastGeneratedPlainText = plainLines.join("\n");
 
-            const container = document.getElementById("resultContent");
-            container.innerHTML = `
-                <!-- 1. Thông tin người quá cố & Bấm cung Trùng Tang / Nhập Mộ -->
-                <div class="bg-paper-50 rounded-2xl eastern-border p-6 space-y-5">
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-paper-300 pb-4">
-                        <div>
-                            <span class="inline-block px-2.5 py-0.5 rounded-md bg-ink-900 text-gold-100 text-xs font-bold uppercase tracking-wider mb-1">
-                                Nghi Lễ Tang Chế &amp; An Táng
-                            </span>
-                            <h3 class="font-serif text-2xl font-bold text-ink-900">${fullName} <span class="text-base font-normal text-ink-500">(${gender})</span></h3>
-                        </div>
-                        <div class="text-left md:text-right">
-                            <div class="text-sm font-bold text-cinnabar-700">Tuổi ${birthYearCC.name} • Hưởng ${huongTho} tuổi âm</div>
-                            <div class="text-xs text-ink-700 font-medium">Bản mệnh: ${birthYearCC.napAm}</div>
-                        </div>
-                    </div>
-
-                    <div class="p-4 rounded-xl bg-paper-100 border border-paper-300 space-y-3">
-                        <div class="flex items-center justify-between">
-                            <h4 class="font-serif font-bold text-base text-ink-900">1. Luận Cung Nhập Mộ / Trùng Tang (Theo Thọ Mai Gia Lễ)</h4>
-                            <span class="text-xs text-ink-500">${gender === 'Nam' ? 'Nam khởi Dần đếm thuận' : 'Nữ khởi Thân đếm nghịch'}</span>
-                        </div>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                            <div class="p-3 rounded-lg bg-white border border-paper-200">
-                                <span class="text-ink-500 block">Cung Tuổi (${huongTho}t)</span>
-                                <strong class="text-sm text-ink-900">Cung ${trungTangInfo.cungTuoi}</strong>
-                            </div>
-                            <div class="p-3 rounded-lg bg-white border border-paper-200">
-                                <span class="text-ink-500 block">Cung Tháng (${deathLunar.month} ÂL)</span>
-                                <strong class="text-sm text-ink-900">Cung ${trungTangInfo.cungThang}</strong>
-                            </div>
-                            <div class="p-3 rounded-lg bg-white border ${trungTangInfo.resNgay.status === 'good' ? 'border-emerald-400 bg-emerald-50/40' : (trungTangInfo.resNgay.status === 'bad' ? 'border-cinnabar-600 bg-red-50/40' : 'border-paper-200')}">
-                                <span class="text-ink-500 block">Cung Ngày (${deathLunar.day} ÂL)</span>
-                                <strong class="text-sm text-ink-900">Cung ${trungTangInfo.cungNgay} — ${trungTangInfo.resNgay.type}</strong>
-                            </div>
-                            <div class="p-3 rounded-lg bg-white border ${trungTangInfo.resGio.status === 'good' ? 'border-emerald-400 bg-emerald-50/40' : (trungTangInfo.resGio.status === 'bad' ? 'border-cinnabar-600 bg-red-50/40' : 'border-paper-200')}">
-                                <span class="text-ink-500 block">Cung Giờ (${DIA_CHI[deathHourChi]})</span>
-                                <strong class="text-sm text-ink-900">Cung ${trungTangInfo.cungGio} — ${trungTangInfo.resGio.type}</strong>
-                            </div>
-                        </div>
-                        <p class="text-xs text-ink-700 leading-relaxed">
-                            <strong>Kết luận cung:</strong> Ngày mất rơi vào cung <strong>${trungTangInfo.resNgay.type}</strong> (${trungTangInfo.resNgay.desc}); Giờ mất rơi vào cung <strong>${trungTangInfo.resGio.type}</strong> (${trungTangInfo.resGio.desc}).
-                        </p>
-                    </div>
-
-                    <div class="p-4 rounded-xl ${selectedDayReport.isRecommended ? 'bg-emerald-50 border border-emerald-300' : 'bg-red-50 border border-cinnabar-600/40'}">
-                        <div class="font-bold text-sm ${selectedDayReport.isRecommended ? 'text-emerald-900' : 'text-cinnabar-800'}">
-                            2. Kiểm tra ngày đã chọn: ${selectedDayReport.lunarStr} ÂL (${selectedDayReport.solarStr} DL — Ngày ${selectedDayReport.dayCanChi})
-                        </div>
-                        <p class="text-xs sm:text-sm mt-1 ${selectedDayReport.isRecommended ? 'text-emerald-800' : 'text-cinnabar-700'}">
-                            ${selectedDayReport.isRecommended 
-                                ? `Ngày này <strong>ĐẠT CHUẨN AN TÁNG</strong> (Không phạm Sát Chủ Âm, Trùng Tang, Trùng Phục, Tam Tang, Tứ Thời Đại Mộ, Đao Chiêm, Bạch Hổ, Huyền Vũ, Câu Trận hay Lục Xung tuổi ${birthYearCC.name}).`
-                                : `Cảnh báo Phủ Quyết: ${selectedDayReport.vetoExplain} Gia đình nên chọn ngày tốt kế tiếp trong bảng dưới đây để làm lễ Di quan & Hạ huyệt.`}
-                        </p>
-                    </div>
-                </div>
-
-                <!-- 2. Bảng chi tiết Giờ Khâm Liệm, Di Quan & Hạ Huyệt -->
+            let html = `
+                <!-- Deceased Info & Trung Tang Result -->
                 <div class="bg-paper-50 rounded-2xl eastern-border overflow-hidden">
-                    <div class="px-6 py-4 bg-paper-100 border-b border-paper-300">
-                        <h3 class="font-serif font-bold text-lg text-ink-900">
-                            Lịch Trình Giờ Tốt Khâm Liệm, Di Quan &amp; Hạ Huyệt (Ngày Đã Chọn + 3 Ngày Kế Tiếp)
-                        </h3>
-                        <p class="text-xs text-ink-500 mt-0.5">Đã đối chiếu đầy đủ 115 Thần Sát Ngọc Hạp Thông Thư Triều Nguyễn và lọc bỏ giờ xung tuổi ${birthYearCC.name}</p>
+                    <div class="px-6 py-4 bg-ink-900 text-paper-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <span class="text-xs uppercase tracking-wider text-gold-100 font-semibold">Hồ Sơ Tang Lễ &amp; Thọ Mai Gia Lễ</span>
+                            <h3 class="font-serif text-xl font-bold mt-0.5">${fullName} (${gender}) — ${age} tuổi</h3>
+                        </div>
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-paper-200 text-ink-900">
+                            Tuổi ${birthCanChi.name}
+                        </span>
                     </div>
 
-                    <div class="divide-y divide-paper-200">
-                        ${dayCandidates.map(d => {
-                            const statusBadgeClass = d.isRecommended ? 'bg-emerald-700 text-white' : 'bg-cinnabar-600 text-white';
-                            const statusLabel = d.isRecommended ? 'Tốt Cho An Táng' : 'Đại Kỵ / Nên Tránh';
-                            const offsetLabel = d.offset === 0
-                                ? '<span class="ml-1 text-xs font-normal text-ink-500">[Ngày đang chọn]</span>'
-                                : `<span class="ml-1 text-xs font-normal text-ink-500">[+${d.offset} ngày]</span>`;
-                            const goodStarsText = d.goodStars.length > 0 ? d.goodStars.join(", ") : "Thanh tịnh, không có cát tinh đặc biệt";
-                            const badStarsText = d.badStars.length > 0 ? d.badStars.join(", ") : "Không phạm hung tinh trọng yếu";
+                    <div class="p-6 space-y-5">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                            <div class="p-3.5 rounded-xl bg-white border border-paper-200 space-y-1">
+                                <p><span class="text-ink-500">Ngày sinh:</span> <strong>${String(birthSolar[0]).padStart(2,'0')}/${String(birthSolar[1]).padStart(2,'0')}/${birthSolar[2]} DL</strong> (${String(birthLunar.day).padStart(2,'0')}/${String(birthLunar.month).padStart(2,'0')}/${birthLunar.year} ÂL)</p>
+                                <p><span class="text-ink-500">Bản mệnh Nạp Âm:</span> <strong>${birthCanChi.napAm}</strong></p>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-white border border-paper-200 space-y-1">
+                                <p><span class="text-ink-500">Thời điểm mất:</span> <strong>${String(deathSolar[0]).padStart(2,'0')}/${String(deathSolar[1]).padStart(2,'0')}/${deathSolar[2]} DL</strong> (${String(deathLunar.day).padStart(2,'0')}/${String(deathLunar.month).padStart(2,'0')}/${deathLunar.year} ÂL)</p>
+                                <p><span class="text-ink-500">Giờ mất:</span> <strong>Giờ ${DIA_CHI[deathHourChi]} (${GIO_KHUNG[deathHourChi]})</strong></p>
+                            </div>
+                        </div>
 
-                            const scheduleHtml = !d.isRecommended
-                                ? `<div class="p-3 rounded-xl bg-red-50 border border-cinnabar-600/30 text-xs text-cinnabar-800 font-medium">
-                                        <strong>Lý do loại trừ:</strong> ${d.vetoExplain}
-                                   </div>`
-                                : `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                                        <div class="p-3.5 rounded-xl bg-paper-50 border border-paper-300">
-                                            <div class="text-xs font-bold text-ink-900 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                                                <span class="w-2 h-2 rounded-full bg-gold-600"></span>
-                                                Giờ Tốt Khâm Liệm / Nhập Quan:
-                                            </div>
-                                            <div class="space-y-1.5">
-                                                ${d.khamLiemHours.map(h => `
-                                                    <div class="text-xs flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-paper-200">
-                                                        <span class="font-bold text-ink-900">Giờ ${h.canChi} (${h.timeRange})</span>
-                                                        ${h.tag ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">${h.tag}</span>` : '<span class="text-[10px] text-ink-500">Hoàng đạo</span>'}
-                                                    </div>
-                                                `).join("")}
-                                            </div>
-                                        </div>
-                                        <div class="p-3.5 rounded-xl bg-paper-50 border border-paper-300">
-                                            <div class="text-xs font-bold text-cinnabar-700 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                                                <span class="w-2 h-2 rounded-full bg-cinnabar-600"></span>
-                                                Giờ Tốt Di Quan / Hạ Huyệt (An Táng):
-                                            </div>
-                                            <div class="space-y-1.5">
-                                                ${d.haHuyetHours.map(h => `
-                                                    <div class="text-xs flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-paper-200">
-                                                        <span class="font-bold text-ink-900">Giờ ${h.canChi} (${h.timeRange})</span>
-                                                        ${h.tag ? `<span class="text-[10px] font-bold text-cinnabar-700 bg-red-50 px-1.5 py-0.5 rounded">${h.tag}</span>` : '<span class="text-[10px] text-ink-500">Hoàng đạo</span>'}
-                                                    </div>
-                                                `).join("")}
-                                            </div>
-                                        </div>
-                                   </div>
-                                   <div class="px-3.5 py-2.5 rounded-xl bg-amber-50/90 border border-amber-300 text-xs text-amber-900">
-                                        <strong>Lưu ý nghi lễ hạ huyệt:</strong> Những người thuộc <strong>${d.avoidAges}</strong> (xung khắc với ngày lễ hoặc tuổi người quá cố) nên tạm lánh mặt quay lưng lại trong khoảnh khắc hạ huyệt để tránh xung sát.
-                                   </div>`;
-
-                            return `
-                                <div class="p-5 ${d.isRecommended ? 'bg-white' : 'bg-paper-100/70'} space-y-3">
-                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                        <div class="flex items-center gap-3">
-                                            <span class="px-3 py-1 rounded-lg text-xs font-bold ${statusBadgeClass}">
-                                                ${statusLabel}
-                                            </span>
-                                            <div>
-                                                <div class="font-bold text-base text-ink-900">
-                                                    Ngày ${d.lunarStr} Âm lịch <span class="text-cinnabar-700">(Ngày ${d.dayCanChi})</span>
-                                                    ${offsetLabel}
-                                                </div>
-                                                <div class="text-xs text-ink-500">
-                                                    Dương lịch: <strong>${d.solarStr}</strong> • Trực <strong>${d.truc}</strong> • Sao <strong>${d.batTu.name}</strong> • ${d.hdName} (${d.hdGood ? 'Hoàng Đạo' : 'Hắc Đạo'})
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                                        <div class="px-3 py-2 rounded-lg bg-emerald-50/60 border border-emerald-200/80 text-emerald-900">
-                                            <strong>Cát tinh (${d.goodStars.length}):</strong> ${goodStarsText}
-                                        </div>
-                                        <div class="px-3 py-2 rounded-lg bg-red-50/60 border border-red-200/80 text-cinnabar-800">
-                                            <strong>Hung tinh / Thần sát (${d.badStars.length}):</strong> ${badStarsText}
-                                        </div>
-                                    </div>
-                                    ${scheduleHtml}
-                                </div>
-                            `;
-                        }).join("")}
+                        <!-- Trung Tang Box -->
+                        <div class="p-5 rounded-xl border ${badgeClass} space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h4 class="font-serif font-bold text-base sm:text-lg">
+                                    Kết Quả Bấm Cung Trùng Tang: ${trungTangRes.statusTitle}
+                                </h4>
+                                <span class="px-3 py-1 rounded-full text-xs font-bold ${badgeTag}">
+                                    Cung ${trungTangRes.cungName}
+                                </span>
+                            </div>
+                            <p class="text-sm leading-relaxed">${trungTangRes.advice}</p>
+                        </div>
                     </div>
                 </div>
+
+                <!-- 7-day Funeral Schedule -->
+                <div class="space-y-4">
+                    <h3 class="font-serif text-lg font-bold text-ink-900 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-cinnabar-600"></span>
+                        Phân Tích Ngày Giờ Khâm Liệm, Di Quan &amp; Hạ Huyệt (7 Ngày Kế Tiếp)
+                    </h3>
+
+                    <div class="grid grid-cols-1 gap-4">
             `;
+
+            funeralDays.forEach((d) => {
+                let dayTag = d.offset === 0 ? "Ngày mất" : `+${d.offset} ngày`;
+                let isSafeForBurial = d.vetoReasons.length === 0;
+
+                plainLines.push(
+                    `- ${d.solarStr} (${d.dow}) | ${d.lunarStr} ÂL (${d.dayCanChi}) [${dayTag}]: ${isSafeForBurial ? "DÙNG ĐƯỢC (" + d.ratingLabel + ")" : "CẦN TRÁNH (" + d.vetoReasons.join("; ") + ")"}`,
+                    `  Giờ tốt trong ngày: ${d.goodHours.map(h => `${h.name} (${h.time})`).join(", ")}`
+                );
+
+                html += `
+                    <div class="bg-white rounded-2xl eastern-border p-5 ${isSafeForBurial ? 'border-l-4 border-l-emerald-600' : 'border-l-4 border-l-red-500 bg-red-50/20'}">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-paper-200">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded text-xs font-bold bg-ink-900 text-white">${dayTag}</span>
+                                    <span class="font-bold text-base text-ink-900">${d.solarStr} (${d.dow})</span>
+                                    <span class="text-xs sm:text-sm font-semibold text-cinnabar-700">&bull; ÂL: ${d.lunarStr} (Ngày ${d.dayCanChi})</span>
+                                </div>
+                                <p class="text-xs text-ink-500 mt-1">${d.truc} &bull; ${d.hoangDao} &bull; Sao ${d.nhiThapBatTu.name}</p>
+                            </div>
+
+                            <div>
+                                ${isSafeForBurial
+                                    ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Có thể hành lễ (${d.ratingLabel})</span>`
+                                    : `<span class="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200">Kỵ Hạ Huyệt / Di Quan</span>`
+                                }
+                            </div>
+                        </div>
+
+                        <div class="pt-3 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+                            <div class="space-y-1.5">
+                                ${isSafeForBurial ? `
+                                    <p class="text-emerald-800 font-medium">Không phạm Trùng Tang, Trùng Phục, Sát Chủ Âm hay Tam Tang.</p>
+                                    <p><span class="font-semibold text-ink-700">Cát tinh:</span> ${d.goodStars.join(", ") || "Ngày bình hòa"}</p>
+                                ` : `
+                                    <p class="font-bold text-red-700">Lý do kiêng kỵ:</p>
+                                    <ul class="list-disc list-inside text-red-700 space-y-0.5">
+                                        ${d.vetoReasons.map(r => `<li>${r}</li>`).join("")}
+                                    </ul>
+                                `}
+                            </div>
+
+                            <div class="p-3 rounded-xl bg-paper-50 border border-paper-200">
+                                <span class="font-bold text-ink-800 text-xs uppercase block mb-1.5">Giờ Hoàng Đạo trong ngày (Tránh xung tuổi người mất):</span>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${d.goodHours.map(h => `
+                                        <span class="px-2.5 py-1 rounded bg-white border border-paper-300 text-xs font-medium text-ink-900">
+                                            ${h.name} (${h.time})
+                                        </span>
+                                    `).join("")}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `</div></div>`;
+
+            lastGeneratedPlainText = plainLines.join("\n");
+            document.getElementById("resultContent").innerHTML = html;
         }
 
         function copyResultText() {
             if (!lastGeneratedPlainText) return;
-            const textArea = document.createElement("textarea");
-            textArea.value = lastGeneratedPlainText;
-            textArea.style.position = "fixed";
-            textArea.style.left = "-9999px";
-            document.body.appendChild(textArea);
-            textArea.select();
+            const textarea = document.createElement("textarea");
+            textarea.value = lastGeneratedPlainText;
+            textarea.style.position = "fixed";
+            textarea.style.opacity = "0";
+            document.body.appendChild(textarea);
+            textarea.select();
             try {
                 document.execCommand("copy");
                 showToast("Đã sao chép toàn bộ phiếu kết quả vào bộ nhớ tạm!");
             } catch (err) {
                 showToast("Không thể sao chép tự động, vui lòng bôi đen văn bản.");
             }
-            document.body.removeChild(textArea);
+            document.body.removeChild(textarea);
         }
 
-        window.addEventListener("DOMContentLoaded", function () {
-            populateSelectOptions();
-            toggleEventMode();
-        });
+        window.onload = function () {
+            populateSelects();
+        };
